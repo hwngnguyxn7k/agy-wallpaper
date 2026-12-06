@@ -1,0 +1,19 @@
+# Build & runtime outputs
+dist/
+target/
+*.exe
+*.pdb
+daemon.log
+daemon.pid
+wallpaper_config.json
+PROGRESS.md
+plan.md
+
+# Private user media uploads
+themes/user_media/*
+!themes/user_media/.gitkeep
+
+# OS / Node junk
+node_modules/
+.DS_Store
+Thumbs.db
