@@ -3,7 +3,7 @@
 # agy-wallpaper
 
 **Ultra-low-RAM live/static wallpaper & theme engine for Antigravity 2.38+**  
-*Native Rust CDP Daemon · Zero `app.asar` patching · `0.89–1.21 MB` RAM · `144 FPS` · `0` live blur*
+*Native Rust CDP Daemon · Zero `app.asar` patching · `0.89–1.21 MB` RAM · `0` live blur*
 
 [![Rust](https://img.shields.io/badge/Rust-2021-orange?logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![Antigravity](https://img.shields.io/badge/Antigravity-2.38%2B-6366f1)](#quick-start)
@@ -103,7 +103,6 @@ Measured directly on Windows against a live Antigravity window playing a `1080p`
 | **Payload build time** | Python + Pillow | `1 ms` | **`1 ms`** | Instant |
 | **Active `<style>` (`styleBytes`)** | `53,020 bytes` | `22,610 bytes` | **`21,454 bytes`** *(compact + diff cache, + `319 B` metrics)* | **59.5%** smaller vs legacy |
 | **Runtime `applyConfig()` latency** | — | — | **`0.22 ms`** *(20-run avg · `4` injected top DOM nodes)* | Ultra-fast sub-0.3 ms |
-| **Live UI FPS & `1080p` video** | — | — | **`144.5 FPS`** *(avg `6.92 ms`, max `8.0 ms` · `0.03%` drop)* | Locked 144Hz zero jitter |
 | **Bundled repo media assets** | `~25 MB` | `~25 MB` | **`0 B`** | **100%** removed |
 | **Global CSS `:has()` / `:is()`** | `7` rules | `0` | **`0`** | **100%** eliminated |
 | **Live `backdrop-filter: blur()`** | `1` (`blur(10px)`) | `0` | **`0`** | **100%** eliminated |

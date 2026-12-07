@@ -3,7 +3,7 @@
 # agy-wallpaper
 
 **Engine hình nền tĩnh / động & chủ đề siêu nhẹ cho Antigravity 2.38+**  
-*Viết bằng Rust native qua CDP · Không patch `app.asar` · `0.89–1.21 MB` RAM · `144 FPS` · `0` live blur*
+*Viết bằng Rust native qua CDP · Không patch `app.asar` · `0.89–1.21 MB` RAM · `0` live blur*
 
 [![Rust](https://img.shields.io/badge/Rust-2021-orange?logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![Antigravity](https://img.shields.io/badge/Antigravity-2.38%2B-6366f1)](#cài-đặt-nhanh)
@@ -103,7 +103,6 @@ Số liệu `agy-wallpaper` đo trực tiếp trên Windows với cửa sổ Ant
 | **Thời gian build payload** | Python + Pillow | `1 ms` | **`1 ms`** | Tức thì |
 | **`<style>` active (`styleBytes`)** | `53,020 bytes` | `22,610 bytes` | **`21,454 bytes`** *(compact + diff cache, + `319 B` metrics)* | Giảm **59.5%** so với bản cũ |
 | **Độ trễ `applyConfig()` runtime** | — | — | **`0.22 ms`** *(TB 20 lần · `4` DOM node gốc)* | Siêu mượt dưới 0.3 ms |
-| **Độ mượt giao diện & video `1080p`** | — | — | **`144.5 FPS`** *(frame TB `6.92 ms`, max `8.0 ms` · drop `0.03%`)* | Giữ trọn 144Hz không rớt nhịp |
 | **Asset nặng đóng gói sẵn trong repo** | `~25 MB` | `~25 MB` | **`0 B`** | Loại bỏ **100%** tệp mẫu dư |
 | **CSS `:has()` / `:is()` toàn cục** | `7` rules | `0` | **`0`** | Loại bỏ **100%** |
 | **Live `backdrop-filter: blur()`** | `1` (`blur(10px)`) | `0` | **`0`** | Loại bỏ **100%** |
