@@ -32,75 +32,71 @@ window.__AGY_WP_LAZY_STUDIO__ = function(ctx) {
   const I18N = {
     en: {
       title: 'Wallpaper Studio',
-      subtitle: 'Chat-fitted live/static wallpaper with auto-blurred outer frame.',
-      modOn: 'Mod ON',
-      modOff: 'Mod OFF',
+      modOn: 'On',
+      modOff: 'Off',
       dim: 'Dim',
       chatOverlay: 'Chat Overlay',
-      modeImage: 'Static Image',
-      modeVideo: 'Live Video',
-      uploadBtn: 'Upload Image / Video',
-      dropHint: 'Click Upload or drag & drop JPG, PNG, WebP, AVIF, GIF, MP4, WebM, MOV anywhere here',
+      modeImage: 'Image',
+      modeVideo: 'Video',
+      uploadBtn: 'Upload',
+      uploadTooltip: 'Upload or drag & drop JPG, PNG, WebP, AVIF, GIF, MP4, WebM, MOV',
       exportJson: 'Export JSON',
       copied: 'Copied ✓',
       importJson: 'Import JSON',
-      applyJson: 'Apply JSON',
-      reset: 'Reset Defaults',
+      applyJson: 'Apply',
+      reset: 'Reset',
       themeStyleTitle: 'Theme',
-      themeStyleDesc: 'Glass, bubble & input frame style.',
       autoSyncLabel: 'Sync with Wallpaper',
-      autoSyncHint: 'Auto-extracts accent & glass palette from active image/video',
-      autoSyncNeedMedia: 'Select or upload an image/video to auto-sync colors.',
+      autoSyncHint: 'Auto-extract accent & glass palette from active image/video',
+      autoSyncNeedMedia: 'Select a wallpaper to sync colors.',
       composerRowLabel: 'Input Frame',
-      libraryAll: 'Wallpaper Library',
-      libraryEmptyAll: 'No uploaded images or videos yet — click here or drop a JPG, PNG, WebP, AVIF, GIF, MP4, WebM, or MOV file.',
-      clearWallpaper: 'Use Preset Gradient Only',
-      uploadingImg: 'Optimizing & uploading image...',
+      libraryAll: 'Library',
+      libraryEmptyAll: 'Click or drop an image / video here',
+      clearWallpaper: 'Use Gradient',
+      uploadingImg: 'Optimizing & uploading...',
       uploadingVid: 'Uploading video...',
-      uploadedDup: 'Selected existing media from library.',
+      uploadedDup: 'Selected existing media.',
       uploadedOk: 'Saved & applied!',
       uploadErr: 'Could not load selected file.',
-      deletedImg: 'Image removed from library.',
-      deletedVid: 'Video removed from library.',
+      deletedImg: 'Image removed.',
+      deletedVid: 'Video removed.',
       deleteTitle: 'Delete from library',
-      savedImgTag: 'IMAGE',
-      savedVidTag: 'VIDEO',
+      savedImgTag: 'IMG',
+      savedVidTag: 'VID',
       invalidJson: 'Invalid JSON: ',
       lightTag: 'Light',
       darkTag: 'Dark'
     },
     vi: {
       title: 'Wallpaper Studio',
-      subtitle: 'Nền ảnh/video khớp chiều cao khung chat, viền ngoài tự làm mờ theo nền.',
-      modOn: 'Đang bật Mod',
-      modOff: 'Đã tắt Mod',
+      modOn: 'Đang bật',
+      modOff: 'Đã tắt',
       dim: 'Độ tối nền',
       chatOverlay: 'Phủ vùng Chat',
-      modeImage: 'Ảnh tĩnh',
-      modeVideo: 'Video động',
-      uploadBtn: 'Tải Ảnh / Video',
-      dropHint: 'Bấm tải lên hoặc kéo thả JPG, PNG, WebP, AVIF, GIF, MP4, WebM, MOV vào bất kỳ đâu trong bảng',
+      modeImage: 'Ảnh',
+      modeVideo: 'Video',
+      uploadBtn: 'Tải lên',
+      uploadTooltip: 'Tải lên hoặc kéo thả JPG, PNG, WebP, AVIF, GIF, MP4, WebM, MOV',
       exportJson: 'Xuất JSON',
       copied: 'Đã chép ✓',
       importJson: 'Nhập JSON',
-      applyJson: 'Áp dụng JSON',
-      reset: 'Đặt lại mặc định',
+      applyJson: 'Áp dụng',
+      reset: 'Đặt lại',
       themeStyleTitle: 'Chủ đề',
-      themeStyleDesc: 'Màu kính, bong bóng & khung nhập.',
-      autoSyncLabel: 'Đồng bộ màu theo nền',
-      autoSyncHint: 'Tự động trích bảng màu từ ảnh hoặc video nền đang phát',
-      autoSyncNeedMedia: 'Chọn hoặc tải 1 ảnh/video nền để tự đồng bộ màu.',
-      composerRowLabel: 'Kiểu khung nhập',
-      libraryAll: 'Thư viện Ảnh & Video',
-      libraryEmptyAll: 'Chưa có ảnh hoặc video nào — bấm vào đây hoặc kéo thả JPG, PNG, WebP, AVIF, GIF, MP4, WebM, MOV.',
-      clearWallpaper: 'Dùng nền Gradient thuần CSS',
-      uploadingImg: 'Đang tối ưu & tải ảnh lên...',
+      autoSyncLabel: 'Đồng bộ theo nền',
+      autoSyncHint: 'Tự động lấy bảng màu từ ảnh hoặc video nền đang phát',
+      autoSyncNeedMedia: 'Chọn ảnh/video nền để tự đồng bộ màu.',
+      composerRowLabel: 'Khung nhập',
+      libraryAll: 'Thư viện',
+      libraryEmptyAll: 'Bấm hoặc kéo thả ảnh / video vào đây',
+      clearWallpaper: 'Dùng Gradient',
+      uploadingImg: 'Đang tối ưu & tải lên...',
       uploadingVid: 'Đang tải video lên...',
-      uploadedDup: 'Đã chọn lại tệp trùng khớp trong thư viện.',
+      uploadedDup: 'Đã chọn tệp sẵn có.',
       uploadedOk: 'Đã lưu & áp dụng!',
       uploadErr: 'Không thể nạp tệp đã chọn.',
-      deletedImg: 'Đã xóa ảnh khỏi thư viện.',
-      deletedVid: 'Đã xóa video khỏi thư viện.',
+      deletedImg: 'Đã xóa ảnh.',
+      deletedVid: 'Đã xóa video.',
       deleteTitle: 'Xóa khỏi thư viện',
       savedImgTag: 'ẢNH',
       savedVidTag: 'VIDEO',
@@ -234,21 +230,19 @@ window.__AGY_WP_LAZY_STUDIO__ = function(ctx) {
       backdrop.setAttribute('data-agy-no-translate', '1');
       backdrop.style.cssText = 'position:fixed;inset:0;z-index:99999;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,0.72);';
       backdrop.innerHTML = `
-        <div id="agy-wp-modal-dialog" style="background:rgba(11,15,25,0.97);border:1.2px solid rgba(167,139,250,0.35);border-radius:15px;width:100%;max-width:680px;height:80vh;max-height:680px;display:flex;flex-direction:column;overflow:hidden;font-family:system-ui,-apple-system,sans-serif;">
-          <div id="agy-wp-modal-header" style="display:flex;justify-content:space-between;align-items:center;padding:11px 18px;border-bottom:1px solid rgba(255,255,255,0.08);">
-            <div style="display:flex;align-items:center;gap:8px;">
-              <span id="agy-wp-modal-title" style="font-size:15px;font-weight:600;color:#f4f4f5;letter-spacing:-0.2px;">Wallpaper Studio</span>
-            </div>
+        <div id="agy-wp-modal-dialog" style="background:rgba(11,15,25,0.97);border:1.2px solid rgba(167,139,250,0.35);border-radius:14px;width:100%;max-width:640px;max-height:84vh;display:flex;flex-direction:column;overflow:hidden;font-family:system-ui,-apple-system,sans-serif;">
+          <div id="agy-wp-modal-header" style="display:flex;justify-content:space-between;align-items:center;padding:11px 18px;border-bottom:1px solid rgba(255,255,255,0.08);flex-shrink:0;">
+            <span id="agy-wp-modal-title" style="font-size:14.5px;font-weight:600;color:#f4f4f5;letter-spacing:-0.2px;">Wallpaper Studio</span>
             <div style="display:flex;align-items:center;gap:6px;">
-              <button id="agy-wp-mod-toggle" type="button" class="agy-wp-btn-anim" style="height:25px;padding:0 9px;border-radius:9999px;border:1px solid rgba(255,255,255,0.18);background:rgba(34,197,94,0.18);color:#bbf7d0;font-size:11px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;"></button>
+              <button id="agy-wp-mod-toggle" type="button" class="agy-wp-btn-anim" style="height:24px;padding:0 9px;border-radius:9999px;border:1px solid rgba(255,255,255,0.18);background:rgba(34,197,94,0.18);color:#bbf7d0;font-size:11px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;"></button>
               <div style="display:inline-flex;border-radius:6px;overflow:hidden;border:1px solid rgba(255,255,255,0.14);background:rgba(0,0,0,0.28);">
-                <button id="agy-wp-lang-vi" type="button" class="agy-wp-btn-anim" style="padding:3px 8px;font-size:10.5px;cursor:pointer;border:none;background:transparent;color:#a1a1aa;">VI</button>
-                <button id="agy-wp-lang-en" type="button" class="agy-wp-btn-anim" style="padding:3px 8px;font-size:10.5px;cursor:pointer;border:none;border-left:1px solid rgba(255,255,255,0.14);background:transparent;color:#a1a1aa;">EN</button>
+                <button id="agy-wp-lang-vi" type="button" class="agy-wp-btn-anim" style="padding:3px 7.5px;font-size:10.5px;cursor:pointer;border:none;background:transparent;color:#a1a1aa;">VI</button>
+                <button id="agy-wp-lang-en" type="button" class="agy-wp-btn-anim" style="padding:3px 7.5px;font-size:10.5px;cursor:pointer;border:none;border-left:1px solid rgba(255,255,255,0.14);background:transparent;color:#a1a1aa;">EN</button>
               </div>
-              <button id="agy-wp-modal-close-btn" type="button" class="agy-wp-btn-anim" style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);color:#d4d4d8;cursor:pointer;width:26px;height:26px;border-radius:7px;font-size:13px;display:flex;align-items:center;justify-content:center;">✕</button>
+              <button id="agy-wp-modal-close-btn" type="button" class="agy-wp-btn-anim" style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);color:#d4d4d8;cursor:pointer;width:25px;height:25px;border-radius:7px;font-size:12.5px;display:flex;align-items:center;justify-content:center;">✕</button>
             </div>
           </div>
-          <div id="agy-wp-modal-body" style="flex:1;overflow-y:auto;height:100%;"></div>
+          <div id="agy-wp-modal-body" style="flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;"></div>
         </div>
       `;
       document.body.appendChild(backdrop);
@@ -322,104 +316,79 @@ window.__AGY_WP_LAZY_STUDIO__ = function(ctx) {
     const hasActiveMedia = Boolean((st.wpMode === 'video' && st.customVideo) || (st.wpMode === 'image' && st.customWp));
 
     container.innerHTML = `
-      <div id="agy-wp-scroll" style="padding:14px 18px 24px 18px;max-width:650px;margin:0 auto;color:#f4f4f5;">
-        <div id="agy-wp-dropzone" style="border:1px solid ${mainTheme.borderColor};background:${mainTheme.cardBg || 'rgba(15,20,34,0.82)'};border-radius:12px;padding:12px 14px;margin-bottom:14px;display:flex;flex-direction:column;gap:10px;transition:border-color 0.18s ease, box-shadow 0.18s ease;">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-            <div style="font-size:11.5px;color:#a1a1aa;flex:1;min-width:180px;">${t(lang, 'subtitle')}</div>
-            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-              <button id="agy-wp-upload-btn" type="button" class="agy-wp-btn-anim" style="height:27px;padding:0 11px;border-radius:7px;background:${mainTheme.glow};border:1px solid ${mainTheme.borderColor};color:#ffffff;font-size:11.5px;font-weight:600;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;">
+      <input id="agy-wp-upload" type="file" accept="image/*,video/*,.avif,.webp,.webm,.mov" tabindex="-1" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;" />
+      <div id="agy-wp-scroll" style="flex:1;overflow-y:auto;padding:15px 18px 16px;display:flex;flex-direction:column;gap:15px;color:#f4f4f5;">
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <div style="display:flex;align-items:baseline;gap:5px;">
+              <span style="font-size:13px;font-weight:600;color:#ffffff;">${t(lang, 'libraryAll')}</span>
+              <span id="agy-wp-library-count" style="font-size:11.5px;color:#71717a;font-variant-numeric:tabular-nums;"></span>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <button id="agy-wp-clear-media" type="button" class="agy-wp-btn-anim" style="display:none;height:26px;padding:0 9px;border-radius:7px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.14);color:#d4d4d8;font-size:11px;cursor:pointer;white-space:nowrap;">${t(lang, 'clearWallpaper')}</button>
+              <button id="agy-wp-upload-btn" type="button" class="agy-wp-btn-anim" title="${t(lang, 'uploadTooltip')}" style="height:26px;padding:0 10px;border-radius:7px;background:${mainTheme.glow};border:1px solid ${mainTheme.borderColor};color:#ffffff;font-size:11.5px;font-weight:600;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;">
                 <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
                 <span>${t(lang, 'uploadBtn')}</span>
               </button>
-              <input id="agy-wp-upload" type="file" accept="image/*,video/*,.avif,.webp,.webm,.mov" tabindex="-1" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;" />
             </div>
           </div>
+          <div id="agy-wp-library-section"></div>
+        </div>
 
-          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;">
-            <div style="background:rgba(0,0,0,0.26);border:1px solid rgba(255,255,255,0.08);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;min-width:0;">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-                <span style="font-size:11.5px;font-weight:500;color:#e4e4e7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${t(lang, 'dim')}</span>
-                <span id="agy-wp-dim-val" style="font-size:11px;font-variant-numeric:tabular-nums;color:${mainTheme.primary};font-weight:600;">${st.dimming}%</span>
-              </div>
-              <input id="agy-wp-dim" type="range" min="0" max="90" value="${st.dimming}" style="width:100%;min-width:0;margin:0;cursor:pointer;accent-color:#ffffff;height:4px;" />
+        <div style="background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:10px 14px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;">
+          <div style="display:flex;flex-direction:column;gap:6px;min-width:0;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <span style="font-size:11.5px;font-weight:500;color:#d4d4d8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${t(lang, 'dim')}</span>
+              <span id="agy-wp-dim-val" style="font-size:11px;font-variant-numeric:tabular-nums;color:${mainTheme.primary};font-weight:600;">${st.dimming}%</span>
             </div>
-            <div style="background:rgba(0,0,0,0.26);border:1px solid rgba(255,255,255,0.08);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;min-width:0;">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-                <span style="font-size:11.5px;font-weight:500;color:#e4e4e7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${t(lang, 'chatOverlay')}</span>
-                <span id="agy-wp-chat-val" style="font-size:11px;font-variant-numeric:tabular-nums;color:${mainTheme.primary};font-weight:600;">${st.chatOverlay}%</span>
-              </div>
-              <input id="agy-wp-chat-overlay" type="range" min="0" max="95" value="${st.chatOverlay}" style="width:100%;min-width:0;margin:0;cursor:pointer;accent-color:${mainTheme.primary};height:4px;" />
-            </div>
+            <input id="agy-wp-dim" type="range" min="0" max="90" value="${st.dimming}" style="width:100%;min-width:0;margin:0;cursor:pointer;accent-color:#ffffff;height:4px;" />
           </div>
-
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-            <span id="agy-wp-status" style="font-size:11px;color:#93c5fd;"></span>
-            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-              <button id="agy-wp-export-btn" type="button" class="agy-wp-btn-anim" style="height:25px;padding:0 9px;border-radius:6px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);color:#f4f4f5;font-size:11px;cursor:pointer;">${t(lang, 'exportJson')}</button>
-              <button id="agy-wp-import-toggle" type="button" class="agy-wp-btn-anim" style="height:25px;padding:0 9px;border-radius:6px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);color:#f4f4f5;font-size:11px;cursor:pointer;">${t(lang, 'importJson')}</button>
-              <button id="agy-wp-reset-btn" type="button" class="agy-wp-btn-anim" style="height:25px;padding:0 9px;border-radius:6px;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.35);color:#fca5a5;font-size:11px;cursor:pointer;">${t(lang, 'reset')}</button>
+          <div style="display:flex;flex-direction:column;gap:6px;min-width:0;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <span style="font-size:11.5px;font-weight:500;color:#d4d4d8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${t(lang, 'chatOverlay')}</span>
+              <span id="agy-wp-chat-val" style="font-size:11px;font-variant-numeric:tabular-nums;color:${mainTheme.primary};font-weight:600;">${st.chatOverlay}%</span>
             </div>
-          </div>
-
-          <div style="font-size:10.5px;color:#71717a;">${t(lang, 'dropHint')}</div>
-
-          <div id="agy-wp-import-box" style="display:none;flex-direction:column;gap:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.08);">
-            <textarea id="agy-wp-import-text" rows="3" placeholder='{"themeName":"Midnight Obsidian","autoColor":true,"dimming":35,"chatOverlay":35}' style="width:100%;box-sizing:border-box;background:rgba(0,0,0,0.38);color:#f4f4f5;border:1px solid ${mainTheme.borderColor};border-radius:7px;padding:7px 9px;font-family:monospace;font-size:11.5px;resize:vertical;"></textarea>
-            <div style="display:flex;justify-content:flex-end;align-items:center;gap:6px;">
-              <span id="agy-wp-import-msg" style="font-size:11px;color:#fca5a5;"></span>
-              <button id="agy-wp-import-apply" type="button" class="agy-wp-btn-anim" style="padding:4px 10px;border-radius:6px;background:${mainTheme.primary};color:#090d16;font-weight:600;font-size:11px;border:none;cursor:pointer;">${t(lang, 'applyJson')}</button>
-            </div>
+            <input id="agy-wp-chat-overlay" type="range" min="0" max="95" value="${st.chatOverlay}" style="width:100%;min-width:0;margin:0;cursor:pointer;accent-color:${mainTheme.primary};height:4px;" />
           </div>
         </div>
 
-        <div id="agy-wp-library-section" style="margin-bottom:14px;"></div>
-
-        <div style="border:1px solid rgba(255,255,255,0.10);background:rgba(0,0,0,0.20);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;">
-            <div>
-              <div style="font-size:13.5px;font-weight:600;color:#ffffff;margin-bottom:1px;">${t(lang, 'themeStyleTitle')}</div>
-              <div style="font-size:11.5px;color:#a1a1aa;">${t(lang, 'themeStyleDesc')}</div>
-            </div>
-            <button id="agy-wp-auto-color-btn" type="button" class="agy-wp-btn-anim" title="${t(lang, 'autoSyncHint')}" style="height:27px;padding:0 10px;border-radius:9999px;border:1px solid ${st.autoColor ? mainTheme.primary : 'rgba(255,255,255,0.18)'};background:${st.autoColor ? mainTheme.glow : 'rgba(255,255,255,0.06)'};color:${st.autoColor ? '#ffffff' : '#d4d4d8'};font-size:11.5px;font-weight:${st.autoColor ? '600' : '500'};cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;">
-              <span style="display:inline-flex;align-items:center;gap:3px;">
-                <span style="width:8px;height:8px;border-radius:9999px;background:${mainTheme.primary};box-shadow:0 0 6px ${mainTheme.primary};"></span>
-                <span style="width:8px;height:8px;border-radius:9999px;background:${mainTheme.secondary || mainTheme.primary};"></span>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <span style="font-size:13px;font-weight:600;color:#ffffff;">${t(lang, 'themeStyleTitle')}</span>
+            <button id="agy-wp-auto-color-btn" type="button" class="agy-wp-btn-anim" title="${t(lang, 'autoSyncHint')}" style="height:26px;padding:0 10px;border-radius:9999px;border:1px solid ${st.autoColor ? mainTheme.primary : 'rgba(255,255,255,0.16)'};background:${st.autoColor ? mainTheme.glow : 'rgba(255,255,255,0.05)'};color:${st.autoColor ? '#ffffff' : '#d4d4d8'};font-size:11px;font-weight:${st.autoColor ? '600' : '500'};cursor:pointer;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;">
+              <span style="display:inline-flex;align-items:center;gap:2.5px;">
+                <span style="width:7px;height:7px;border-radius:9999px;background:${mainTheme.primary};box-shadow:0 0 6px ${mainTheme.primary};"></span>
+                <span style="width:7px;height:7px;border-radius:9999px;background:${mainTheme.secondary || mainTheme.primary};"></span>
               </span>
               <span>${t(lang, 'autoSyncLabel')}</span>
-              ${st.autoColor ? '<span style="font-size:10.5px;opacity:0.9;">✓</span>' : ''}
+              ${st.autoColor ? '<span style="font-size:10px;opacity:0.9;">✓</span>' : ''}
             </button>
           </div>
 
-          ${st.autoColor && !hasActiveMedia ? `<div style="font-size:11px;color:#fde68a;background:rgba(251,191,36,0.10);border:1px solid rgba(251,191,36,0.28);border-radius:7px;padding:6px 9px;">${t(lang, 'autoSyncNeedMedia')}</div>` : ''}
+          ${st.autoColor && !hasActiveMedia ? `<div style="font-size:11px;color:#fde68a;background:rgba(251,191,36,0.10);border:1px solid rgba(251,191,36,0.25);border-radius:7px;padding:5px 9px;">${t(lang, 'autoSyncNeedMedia')}</div>` : ''}
 
-          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;">
+          <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;">
             ${THEME_KEYS.map((name) => {
               const th = THEMES[name];
               const isSelected = !st.autoColor && name === st.themeName;
               const modeTag = th.isLight ? t(lang, 'lightTag') : t(lang, 'darkTag');
               return `
-                <div class="agy-wp-preset-card agy-wp-card-anim" data-name="${escapeHtml(name)}" style="border-radius:10px;border:${isSelected ? '1.5px solid #f4f4f5' : '1px solid rgba(255,255,255,0.12)'};background:rgba(14,16,24,0.82);overflow:hidden;cursor:pointer;display:flex;flex-direction:column;">
-                  <div style="height:50px;width:100%;background:${th.pureBg || th.bg};position:relative;display:flex;align-items:center;justify-content:space-between;padding:6px 10px;gap:8px;">
-                    <div style="display:flex;flex-direction:column;gap:3px;min-width:0;">
-                      <span style="font-size:12px;font-weight:600;color:${th.isLight ? '#0f172a' : '#fff'};text-shadow:${th.isLight ? 'none' : '0 1px 4px rgba(0,0,0,0.7)'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(name)}</span>
-                      <span style="font-size:9.5px;font-weight:600;width:fit-content;padding:1px 6px;border-radius:9999px;background:${th.isLight ? 'rgba(15,23,42,0.12)' : 'rgba(255,255,255,0.14)'};color:${th.isLight ? '#0f172a' : '#f8fafc'};">${modeTag}</span>
-                    </div>
-                    <div style="padding:1px;border-radius:8px;background:${th.frameBg};box-shadow:0 2px 8px rgba(0,0,0,0.35),0 0 6px ${th.glow};flex-shrink:0;">
-                      <div style="background:${th.bg};border:${th.innerBorder || '1px solid ' + th.borderColor};border-radius:7px;padding:3.5px 8px;font-size:10.5px;font-weight:500;color:${th.textColor};white-space:nowrap;">Hello ✨</div>
-                    </div>
+                <div class="agy-wp-preset-card agy-wp-card-anim" data-name="${escapeHtml(name)}" style="border-radius:9px;border:${isSelected ? '1.5px solid #f4f4f5' : '1px solid rgba(255,255,255,0.10)'};background:rgba(14,16,24,0.76);overflow:hidden;cursor:pointer;display:flex;flex-direction:column;">
+                  <div style="height:36px;width:100%;background:${th.pureBg || th.bg};position:relative;display:flex;align-items:flex-start;justify-content:space-between;padding:5px 6px;">
+                    <span style="font-size:9px;font-weight:600;padding:1px 5px;border-radius:9999px;background:${th.isLight ? 'rgba(15,23,42,0.12)' : 'rgba(255,255,255,0.15)'};color:${th.isLight ? '#0f172a' : '#f8fafc'};">${modeTag}</span>
+                    ${isSelected ? `<span style="width:15px;height:15px;border-radius:9999px;background:${th.isLight ? 'rgba(15,23,42,0.85)' : 'rgba(255,255,255,0.92)'};color:${th.isLight ? '#ffffff' : '#090d16'};font-size:9.5px;font-weight:700;display:flex;align-items:center;justify-content:center;">✓</span>` : ''}
                   </div>
-                  <div style="padding:6px 10px;display:flex;justify-content:space-between;align-items:center;gap:6px;">
-                    <span style="font-size:11px;color:#a1a1aa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(th.concept || '')}</span>
-                    <div class="agy-wp-check-slot" style="flex-shrink:0;">${isSelected ? CHECK_SVG : ''}</div>
+                  <div style="padding:6px 7px;text-align:center;">
+                    <span style="display:block;font-size:11px;font-weight:${isSelected ? '600' : '500'};color:${isSelected ? '#ffffff' : '#d4d4d8'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(name)}</span>
                   </div>
                 </div>
               `;
             }).join('')}
           </div>
 
-          <div style="display:flex;flex-direction:column;gap:6px;padding-top:4px;border-top:1px solid rgba(255,255,255,0.08);">
-            <div style="font-size:11.5px;font-weight:500;color:#d4d4d8;">${t(lang, 'composerRowLabel')}</div>
-            <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;">
+          <div style="display:flex;flex-direction:column;gap:6px;padding-top:2px;">
+            <span style="font-size:11.5px;font-weight:500;color:#a1a1aa;">${t(lang, 'composerRowLabel')}</span>
+            <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;">
               ${Object.entries(INPUT_STYLES).map(([key, item]) => {
                 const isSelected = key === st.inputStyle;
                 const isLiquid = key === 'liquid_glass';
@@ -434,9 +403,9 @@ window.__AGY_WP_LAZY_STUDIO__ = function(ctx) {
                   ? 'rgba(18,20,26,0.92)'
                   : (mainTheme.inputGlassBg || 'rgba(14,18,30,0.52)');
                 return `
-                  <button type="button" class="agy-wp-input-card agy-wp-card-anim" data-style="${key}" title="${item.desc[lang] || item.desc.en}" style="border-radius:9px;border:${isSelected ? '1.5px solid #f4f4f5' : '1px solid rgba(255,255,255,0.12)'};background:${isSelected ? 'rgba(255,255,255,0.10)' : 'rgba(14,16,24,0.72)'};padding:6px 7px;cursor:pointer;display:flex;flex-direction:column;gap:5px;text-align:left;min-width:0;">
-                    <div style="padding:1.5px;border-radius:${isLiquid ? '8px' : '6px'};background:${previewOuter};width:100%;box-sizing:border-box;">
-                      <div style="background:${previewInner};border-radius:${isLiquid ? '6.5px' : '5px'};height:15px;display:flex;align-items:center;justify-content:flex-end;padding:0 5px;${isLiquid ? 'box-shadow:inset 0 1px 1px rgba(255,255,255,0.42);' : ''}">
+                  <button type="button" class="agy-wp-input-card agy-wp-card-anim" data-style="${key}" title="${item.desc[lang] || item.desc.en}" style="border-radius:9px;border:${isSelected ? '1.5px solid #f4f4f5' : '1px solid rgba(255,255,255,0.10)'};background:${isSelected ? 'rgba(255,255,255,0.09)' : 'rgba(14,16,24,0.68)'};padding:6px 8px;cursor:pointer;display:flex;flex-direction:column;gap:5px;text-align:left;min-width:0;">
+                    <div style="padding:1.5px;border-radius:${isLiquid ? '7px' : '6px'};background:${previewOuter};width:100%;box-sizing:border-box;">
+                      <div style="background:${previewInner};border-radius:${isLiquid ? '5.5px' : '4.5px'};height:14px;display:flex;align-items:center;justify-content:flex-end;padding:0 5px;${isLiquid ? 'box-shadow:inset 0 1px 1px rgba(255,255,255,0.42);' : ''}">
                         <span style="width:9px;height:3.5px;border-radius:9999px;background:${isLiquid ? '#ffffff' : mainTheme.primary};"></span>
                       </div>
                     </div>
@@ -451,6 +420,23 @@ window.__AGY_WP_LAZY_STUDIO__ = function(ctx) {
           </div>
         </div>
       </div>
+
+      <div id="agy-wp-import-box" style="display:none;flex-direction:column;gap:6px;padding:10px 18px;border-top:1px solid rgba(255,255,255,0.08);background:rgba(0,0,0,0.28);flex-shrink:0;">
+        <textarea id="agy-wp-import-text" rows="3" placeholder='{"themeName":"Midnight Obsidian","autoColor":true,"dimming":35,"chatOverlay":35}' style="width:100%;box-sizing:border-box;background:rgba(0,0,0,0.42);color:#f4f4f5;border:1px solid ${mainTheme.borderColor};border-radius:7px;padding:7px 9px;font-family:monospace;font-size:11.5px;resize:vertical;"></textarea>
+        <div style="display:flex;justify-content:flex-end;align-items:center;gap:6px;">
+          <span id="agy-wp-import-msg" style="font-size:11px;color:#fca5a5;"></span>
+          <button id="agy-wp-import-apply" type="button" class="agy-wp-btn-anim" style="padding:4px 10px;border-radius:6px;background:${mainTheme.primary};color:#090d16;font-weight:600;font-size:11px;border:none;cursor:pointer;">${t(lang, 'applyJson')}</button>
+        </div>
+      </div>
+
+      <div id="agy-wp-footer" style="padding:9px 18px;border-top:1px solid rgba(255,255,255,0.08);background:rgba(0,0,0,0.22);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-shrink:0;">
+        <span id="agy-wp-status" style="font-size:11px;color:#93c5fd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;"></span>
+        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+          <button id="agy-wp-export-btn" type="button" class="agy-wp-btn-anim" style="height:24px;padding:0 9px;border-radius:6px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);color:#d4d4d8;font-size:11px;cursor:pointer;">${t(lang, 'exportJson')}</button>
+          <button id="agy-wp-import-toggle" type="button" class="agy-wp-btn-anim" style="height:24px;padding:0 9px;border-radius:6px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);color:#d4d4d8;font-size:11px;cursor:pointer;">${t(lang, 'importJson')}</button>
+          <button id="agy-wp-reset-btn" type="button" class="agy-wp-btn-anim" style="height:24px;padding:0 9px;border-radius:6px;background:rgba(239,68,68,0.10);border:1px solid rgba(239,68,68,0.28);color:#fca5a5;font-size:11px;cursor:pointer;">${t(lang, 'reset')}</button>
+        </div>
+      </div>
     `;
 
     const statusEl = container.querySelector('#agy-wp-status');
@@ -460,8 +446,9 @@ window.__AGY_WP_LAZY_STUDIO__ = function(ctx) {
     const chatVal = container.querySelector('#agy-wp-chat-val');
     const uploadBtn = container.querySelector('#agy-wp-upload-btn');
     const uploadInput = container.querySelector('#agy-wp-upload');
+    const clearBtn = container.querySelector('#agy-wp-clear-media');
+    const libCountEl = container.querySelector('#agy-wp-library-count');
     const autoColorBtn = container.querySelector('#agy-wp-auto-color-btn');
-    const dropzone = container.querySelector('#agy-wp-dropzone');
     const dialogEl = document.getElementById('agy-wp-modal-dialog');
 
     dimSlider.addEventListener('input', (e) => {
@@ -578,24 +565,22 @@ window.__AGY_WP_LAZY_STUDIO__ = function(ctx) {
       await handleFileSelection(file);
     });
 
-    const dragTarget = dialogEl || dropzone;
+    const dragTarget = dialogEl;
     if (dragTarget && !dragTarget.dataset.agyWpDragBound) {
       dragTarget.dataset.agyWpDragBound = '1';
       dragTarget.addEventListener('dragover', (e) => {
         e.preventDefault();
-        const dz = document.getElementById('agy-wp-dropzone');
-        if (dz) dz.style.borderColor = '#ffffff';
+        dragTarget.style.outline = '2px dashed rgba(255,255,255,0.75)';
+        dragTarget.style.outlineOffset = '-2px';
       });
       dragTarget.addEventListener('dragleave', (e) => {
         if (e.target === dragTarget) {
-          const dz = document.getElementById('agy-wp-dropzone');
-          if (dz) dz.style.borderColor = (getEffectiveTheme() || mainTheme).borderColor;
+          dragTarget.style.outline = 'none';
         }
       });
       dragTarget.addEventListener('drop', async (e) => {
         e.preventDefault();
-        const dz = document.getElementById('agy-wp-dropzone');
-        if (dz) dz.style.borderColor = (getEffectiveTheme() || mainTheme).borderColor;
+        dragTarget.style.outline = 'none';
         const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
         if (file && typeof window.__AGY_WP_ON_DROP__ === 'function') {
           await window.__AGY_WP_ON_DROP__(file);
@@ -603,6 +588,13 @@ window.__AGY_WP_LAZY_STUDIO__ = function(ctx) {
       });
     }
     window.__AGY_WP_ON_DROP__ = handleFileSelection;
+
+    if (clearBtn) {
+      clearBtn.addEventListener('click', () => {
+        applyConfig({ customWp: '', customVideo: '', wpMode: 'image' });
+        renderStudio(container);
+      });
+    }
 
     async function deleteSavedMediaItem(kind, targetUrl) {
       const isVideo = kind === 'video';
@@ -646,17 +638,17 @@ window.__AGY_WP_LAZY_STUDIO__ = function(ctx) {
       ].sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
       const activeCustom = curSt.wpMode === 'video' ? curSt.customVideo : curSt.customWp;
 
-      const clearBtnHtml = activeCustom
-        ? `<button id="agy-wp-clear-media" type="button" class="agy-wp-btn-anim" style="padding:3px 8px;border-radius:6px;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.16);color:#d4d4d8;font-size:11px;cursor:pointer;">${t(lang, 'clearWallpaper')}</button>`
-        : '';
+      if (libCountEl) {
+        libCountEl.textContent = `(${allItems.length})`;
+      }
+      if (clearBtn) {
+        clearBtn.style.display = activeCustom ? 'inline-flex' : 'none';
+        clearBtn.style.alignItems = 'center';
+      }
 
       if (allItems.length === 0) {
         host.innerHTML = `
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;">
-            <div style="font-size:13.5px;font-weight:600;color:#ffffff;">${t(lang, 'libraryAll')} (0)</div>
-            ${clearBtnHtml}
-          </div>
-          <div id="agy-wp-empty-drop" class="agy-wp-card-anim" style="padding:14px;border-radius:10px;border:1px dashed rgba(255,255,255,0.20);background:rgba(0,0,0,0.22);color:#a1a1aa;font-size:11.5px;text-align:center;cursor:pointer;">
+          <div id="agy-wp-empty-drop" class="agy-wp-card-anim" style="padding:18px 14px;border-radius:10px;border:1px dashed rgba(255,255,255,0.18);background:rgba(255,255,255,0.02);color:#a1a1aa;font-size:11.5px;text-align:center;cursor:pointer;">
             ${t(lang, 'libraryEmptyAll')}
           </div>
         `;
@@ -675,43 +667,31 @@ window.__AGY_WP_LAZY_STUDIO__ = function(ctx) {
           const sizeText = formatBytes(item.size);
           const previewInner = isVideo
             ? `<video class="agy-wp-vid-thumb" src="${escapeHtml(resolvedUrl)}#t=0.5" muted loop playsinline preload="metadata" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;"></video>
-               <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0.12),rgba(14,12,12,0.86));pointer-events:none;"></div>
-               <span style="position:absolute;top:6px;left:8px;z-index:3;font-size:9.5px;font-weight:600;padding:1.5px 5.5px;border-radius:9999px;background:rgba(15,23,42,0.78);border:1px solid rgba(56,189,248,0.35);color:#bae6fd;">${t(lang, 'savedVidTag')}</span>`
-            : `<div style="position:absolute;inset:0;background-image:linear-gradient(180deg,rgba(0,0,0,0.12),rgba(14,12,12,0.86)),url('${sanitizeCssUrl(resolvedUrl)}');background-size:cover;background-position:center;pointer-events:none;"></div>
-               <span style="position:absolute;top:6px;left:8px;z-index:3;font-size:9.5px;font-weight:600;padding:1.5px 5.5px;border-radius:9999px;background:rgba(15,23,42,0.78);border:1px solid rgba(251,191,36,0.35);color:#fde68a;">${t(lang, 'savedImgTag')}</span>`;
+               <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0.10) 0%,rgba(10,12,18,0.22) 44%,rgba(10,12,18,0.90) 100%);pointer-events:none;"></div>
+               <span style="position:absolute;top:6px;left:7px;z-index:3;font-size:9px;font-weight:600;padding:1.5px 5.5px;border-radius:9999px;background:rgba(10,14,24,0.72);border:1px solid rgba(56,189,248,0.35);color:#bae6fd;letter-spacing:0.3px;">${t(lang, 'savedVidTag')}</span>`
+            : `<div style="position:absolute;inset:0;background-image:linear-gradient(180deg,rgba(0,0,0,0.10) 0%,rgba(10,12,18,0.22) 44%,rgba(10,12,18,0.90) 100%),url('${sanitizeCssUrl(resolvedUrl)}');background-size:cover;background-position:center;pointer-events:none;"></div>
+               <span style="position:absolute;top:6px;left:7px;z-index:3;font-size:9px;font-weight:600;padding:1.5px 5.5px;border-radius:9999px;background:rgba(10,14,24,0.72);border:1px solid rgba(251,191,36,0.35);color:#fde68a;letter-spacing:0.3px;">${t(lang, 'savedImgTag')}</span>`;
 
           return `
-            <div class="agy-wp-media-card agy-wp-card-anim" data-url="${escapeHtml(item.url)}" data-kind="${item.kind}" style="border-radius:10px;border:${isSelected ? '1.5px solid #f4f4f5' : '1px solid rgba(255,255,255,0.12)'};background:rgba(14,16,24,0.82);overflow:hidden;cursor:pointer;display:flex;flex-direction:column;">
-              <div style="height:58px;width:100%;position:relative;display:flex;align-items:flex-end;padding:6px 11px;background:rgba(18,20,28,0.9);">
-                ${previewInner}
-                <button type="button" class="agy-wp-del-btn agy-wp-btn-anim" data-url="${escapeHtml(item.url)}" data-kind="${item.kind}" title="${t(lang, 'deleteTitle')}" style="position:absolute;top:6px;right:6px;z-index:4;width:21px;height:21px;border-radius:9999px;border:1px solid rgba(255,255,255,0.22);background:rgba(10,12,18,0.74);color:#fca5a5;font-size:11px;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;">✕</button>
-                <span style="position:relative;z-index:3;font-size:12px;font-weight:600;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,0.85);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;">${escapeHtml(displayName)}</span>
-              </div>
-              <div style="padding:6px 11px;display:flex;justify-content:space-between;align-items:center;">
-                <span style="font-size:11px;color:#a1a1aa;">${sizeText || (isVideo ? t(lang, 'modeVideo') : t(lang, 'modeImage'))}</span>
-                <div class="agy-wp-check-slot">${isSelected ? CHECK_SVG : ''}</div>
+            <div class="agy-wp-media-card agy-wp-card-anim" data-url="${escapeHtml(item.url)}" data-kind="${item.kind}" style="height:82px;border-radius:10px;border:${isSelected ? '1.5px solid #f4f4f5' : '1px solid rgba(255,255,255,0.12)'};background:rgba(18,20,28,0.92);overflow:hidden;cursor:pointer;position:relative;display:flex;align-items:flex-end;padding:7px 9px;">
+              ${previewInner}
+              <button type="button" class="agy-wp-del-btn agy-wp-btn-anim" data-url="${escapeHtml(item.url)}" data-kind="${item.kind}" title="${t(lang, 'deleteTitle')}" style="position:absolute;top:6px;right:6px;z-index:4;width:20px;height:20px;border-radius:9999px;border:1px solid rgba(255,255,255,0.20);background:rgba(10,12,18,0.68);color:#fca5a5;font-size:10.5px;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;">✕</button>
+              <div style="position:relative;z-index:3;width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;">
+                <div style="min-width:0;display:flex;align-items:baseline;gap:6px;">
+                  <span style="font-size:11.5px;font-weight:500;color:#ffffff;text-shadow:0 1px 4px rgba(0,0,0,0.85);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(displayName)}</span>
+                  ${sizeText ? `<span style="font-size:10px;color:rgba(228,228,231,0.70);flex-shrink:0;font-variant-numeric:tabular-nums;">${sizeText}</span>` : ''}
+                </div>
+                <div class="agy-wp-check-slot" style="flex-shrink:0;display:flex;align-items:center;">${isSelected ? CHECK_SVG : ''}</div>
               </div>
             </div>
           `;
         }).join('');
 
         host.innerHTML = `
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;">
-            <div style="font-size:13.5px;font-weight:600;color:#ffffff;">${t(lang, 'libraryAll')} (${allItems.length})</div>
-            ${clearBtnHtml}
-          </div>
           <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;">
             ${cardsHtml}
           </div>
         `;
-      }
-
-      const clearBtn = host.querySelector('#agy-wp-clear-media');
-      if (clearBtn) {
-        clearBtn.addEventListener('click', () => {
-          applyConfig({ customWp: '', customVideo: '', wpMode: 'image' });
-          renderLibrarySection();
-        });
       }
 
       host.querySelectorAll('.agy-wp-media-card').forEach((card) => {

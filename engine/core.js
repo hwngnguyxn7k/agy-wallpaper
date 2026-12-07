@@ -1616,6 +1616,8 @@
         box-shadow: 0 2px 12px rgba(0, 0, 0, 0.25) !important;
       }
 
+      html[data-agy-user-bubble] body[data-agy-theme] .agy-shell [data-testid="user-input-step"] .agy-user-bubble-frame,
+      html[data-agy-user-bubble] .agy-shell [data-testid="user-input-step"] .agy-user-bubble-frame,
       body[data-agy-theme] .agy-shell .agy-user-bubble-frame,
       .agy-shell .agy-user-bubble-frame {
         background: transparent !important;
@@ -1629,6 +1631,8 @@
         padding: 0 !important;
       }
 
+      html[data-agy-user-bubble] body[data-agy-theme] .agy-shell [data-testid="user-input-step"] [data-testid="user-message-bubble"],
+      html[data-agy-user-bubble] .agy-shell [data-testid="user-input-step"] [data-testid="user-message-bubble"],
       body[data-agy-theme] .agy-shell .agy-user-bubble,
       .agy-shell [data-testid="user-message-bubble"],
       .agy-shell .agy-user-bubble {
@@ -1645,6 +1649,8 @@
         font-weight: 450 !important;
       }
 
+      html[data-agy-user-bubble][data-agy-bubble-fg] body[data-agy-theme] .agy-shell [data-testid="user-input-step"] [data-testid="user-message-bubble"],
+      html[data-agy-user-bubble][data-agy-bubble-fg] body[data-agy-theme] .agy-shell [data-testid="user-input-step"] [data-testid="user-message-bubble"] *,
       body[data-agy-theme] .agy-shell .agy-user-bubble *,
       .agy-shell [data-testid="user-message-bubble"] * {
         color: ${isLight ? '#0f172a' : '#f8fafc'} !important;
