@@ -73,7 +73,7 @@ Antigravity UI (Chromium/Electron)
 | **Thư viện Ảnh & Video hợp nhất** | Tải tệp bằng file picker hoặc kéo-thả thẳng vào bất kỳ vị trí nào trong Studio (tự nén ảnh lớn về WebP `≤ 2560px`). Ảnh và video hiển thị chung một lưới duy nhất, chuyển đổi 1 click và xóa trực tiếp từng mục khỏi ổ cứng. |
 | **Chủ đề & Đồng bộ màu tự động** | 4 preset thuần CSS tối/sáng (`Midnight Obsidian`, `Aurora Violet`, `Warm Amber`, `Daylight Crystal`) thống nhất bảng màu kính, bong bóng chat và khung nhập liệu — đi kèm chế độ **Đồng bộ màu theo nền** tự trích xuất bảng màu từ ảnh/video đang phát. |
 | **3 kiểu khung nhập liệu** | **Mặc định** (gọn gàng tự nhiên) · **Kính trong** (trong suốt khớp màu chủ đề) · **Liquid Glass** (viền phản sáng ánh nổi mềm mại, `0` live blur). |
-| **Điều khiển nhanh & Song ngữ** | Nút icon **Wallpaper** nằm gọn trên thanh tiêu đề (bên trái dấu `⋮`), công tắc **Bật / Tắt Mod** tức thì ngay header Studio, hai thanh chỉnh độc lập **Độ tối nền (`0–90%`)** và **Phủ vùng Chat (`0–95%`)**, xuất/nhập cấu hình JSON, giao diện **VI / EN**. |
+| **Điều khiển nhanh & Song ngữ** | Nút icon **Wallpaper** nằm gọn trên thanh tiêu đề (bên trái dấu `⋮`), công tắc **Bật / Tắt Mod** tức thì ngay header Studio, hai thanh chỉnh **Độ sáng nền (`0–100%`)** và **Độ mờ khung chat (`0–100%`)**, xuất/nhập cấu hình JSON, giao diện **VI / EN**. |
 
 ---
 
@@ -83,7 +83,7 @@ Các ràng buộc kỹ thuật được kiểm tra tự động bằng bộ `car
 
 - **`0` live `backdrop-filter: blur()`** — tránh nghẽn GPU compositor khi cuộn hội thoại dài hoặc AI đang stream.
 - **`0` `:has()` và `0` `:is()`** trong CSS sinh ra — giữ tốc độ tính toán style ổn định.
-- **Kích thước payload gọn (`< 90 KB`, hiện `86.6 KB` + `36.3 KB` Studio nạp lười)** — khởi động và hot-reload gần như tức thì (`1 ms` build).
+- **Kích thước payload gọn (`< 90 KB`, hiện `87.5 KB` + `36.3 KB` Studio nạp lười)** — khởi động và hot-reload gần như tức thì (`1 ms` build).
 - **Tối ưu GPU & DOM runtime:** Cô lập vùng nền bằng `contain: strict`, tự dừng giải mã video khi cửa sổ bị che khuất thật trên Windows (`Win32 Z-order Occlusion`), `applyConfig()` nén gọn CSS & cache diff, tách pha đọc/ghi DOM để triệt tiêu layout thrashing.
 - **Bảo mật HTTP cục bộ:** mọi endpoint ghi (`POST /upload`, `POST /delete_media`) bắt buộc có header `X-Agy-Wp-Token` sinh từ OS CSPRNG (`128-bit`, so sánh constant-time) kèm kiểm tra `Origin` loopback/app; chặn path traversal (`..`, URL-encoded `%2e%2e`).
 - **Cách ly namespace:** toàn bộ DOM, CSS, storage, CDP binding và Scheduled Task dùng tiền tố riêng `agy-wp-*`.
@@ -99,9 +99,9 @@ Số liệu `agy-wallpaper` đo trực tiếp trên Windows với cửa sổ Ant
 | **Working Set RAM daemon** | `63.06 MB` | `1.62 – 1.64 MB` | **`0.89 – 1.21 MB`** *(idle / đang stream 1080p)* | Thấp hơn **26–45%** bản Rust gốc (**~52–70×** bản cũ) |
 | **Private Memory daemon** | `86.42 MB` | `0.95 – 1.34 MB` *(MSVC)* | **`2.62 MB`** *(MinGW GNU)* | Giảm **~33×** so với bản cũ |
 | **CPU daemon thực tế** | — | — | **`0.000%`** *(mẫu 2.1s, poll thích ứng 3s)* | Gần như bằng 0 |
-| **Kích thước payload (`dist/*.js`)** | `1,744.2 KB` | `278.6 KB` | **`86.6 KB`** + **`36.3 KB`** Studio *(lazy)* | Nhỏ hơn **3.2×** bản Rust gốc (**20.1×** bản cũ) |
+| **Kích thước payload (`dist/*.js`)** | `1,744.2 KB` | `278.6 KB` | **`87.5 KB`** + **`36.3 KB`** Studio *(lazy)* | Nhỏ hơn **3.2×** bản Rust gốc (**19.9×** bản cũ) |
 | **Thời gian build payload** | Python + Pillow | `1 ms` | **`1 ms`** | Tức thì |
-| **`<style>` active (`styleBytes`)** | `53,020 bytes` | `22,610 bytes` | **`21,424 bytes`** *(compact + diff cache, + `319 B` metrics)* | Giảm **59.6%** so với bản cũ |
+| **`<style>` active (`styleBytes`)** | `53,020 bytes` | `22,610 bytes` | **`21,594 bytes`** *(compact + diff cache, + `319 B` metrics)* | Giảm **59.3%** so với bản cũ |
 | **Độ trễ `applyConfig()` runtime** | — | — | **`0.22 ms`** *(TB 20 lần · `4` DOM node gốc)* | Siêu mượt dưới 0.3 ms |
 | **Asset nặng đóng gói sẵn trong repo** | `~25 MB` | `~25 MB` | **`0 B`** | Loại bỏ **100%** tệp mẫu dư |
 | **CSS `:has()` / `:is()` toàn cục** | `7` rules | `0` | **`0`** | Loại bỏ **100%** |
@@ -156,7 +156,7 @@ cd agy-wallpaper
 1. Mở **Antigravity** — biểu tượng **Wallpaper** xuất hiện ở góc phải thanh tiêu đề, ngay bên trái dấu **`⋮`**.
 2. Bấm vào biểu tượng để mở **Wallpaper Studio**:
    - Bấm **Tải Ảnh / Video** hoặc **kéo-thả** tệp trực tiếp vào bảng Studio để thêm vào **Thư viện Ảnh & Video** (hỗ trợ cả ảnh lẫn video chung một danh sách).
-   - Kéo thanh **Độ tối nền** và **Phủ vùng Chat** để cân chỉnh độ tương phản chữ theo ảnh/video của bạn.
+   - Kéo thanh **Độ sáng nền (`0–100%`)** (giảm dần sẽ tối về đen cho toàn bộ nền cửa sổ) và **Độ mờ khung chat (`0–100%`)** (tăng dần độ mờ blur cho nền khung chat, kéo tối đa sẽ khớp độ mờ của Sidebar & thanh tiêu đề).
    - Bật **Đồng bộ màu theo nền** để giao diện tự đổi tông màu khớp với ảnh/video đang dùng, hoặc chọn 1 trong 4 preset có sẵn.
    - Chọn kiểu khung nhập liệu: **Mặc định**, **Kính trong** hoặc **Liquid Glass**.
    - Cần tắt tạm hiệu ứng về giao diện gốc? Gạt công tắc **Đang bật Mod / Đã tắt Mod** ở góc trên bên phải Studio.

@@ -73,7 +73,7 @@ Antigravity UI (Chromium/Electron)
 | **Unified Media Library** | Upload via native file picker or drag-and-drop anywhere in the Studio modal (large images auto-optimize to WebP `≤ 2560px`). Images and videos live side-by-side in one library with 1-click switching and per-item deletion from disk. |
 | **Theme & Auto-Color Sync** | 4 pure-CSS presets (`Midnight Obsidian`, `Aurora Violet`, `Warm Amber`, `Daylight Crystal`) unifying glass surfaces, chat bubbles, and composer styling — plus **Sync with Wallpaper** to extract a live accent/glass palette from the active image or video. |
 | **3 Composer Frame Styles** | **Default** (clean native look) · **Glass** (translucent theme-matched glass) · **Liquid Glass** (luminous specular rim & sheen with `0` live blur). |
-| **Quick Controls & Bilingual UI** | Compact **Wallpaper** icon button in the top titlebar (left of `⋮`), instant master **Mod ON / OFF** toggle in the Studio header, independent **Dim (`0–90%`)** and **Chat Overlay (`0–95%`)** sliders, JSON import/export, and **VI / EN** UI. |
+| **Quick Controls & Bilingual UI** | Compact **Wallpaper** icon button in the top titlebar (left of `⋮`), instant master **Mod ON / OFF** toggle in the Studio header, **Background Brightness (`0–100%`)** and **Chat Blur (`0–100%`)** sliders, JSON import/export, and **VI / EN** UI. |
 
 ---
 
@@ -83,7 +83,7 @@ Verified automatically by `cargo test --release` (24 unit + integration tests) a
 
 - **`0` live `backdrop-filter: blur()`** — prevents compositor stutter during long chat scrolling and streaming output.
 - **`0` `:has()` and `0` `:is()` selectors** in generated CSS — keeps style recalculation fast.
-- **Compact payload (`< 90 KB`, currently `86.6 KB` + `36.3 KB` lazy Studio)** — builds in `1 ms` and hot-reloads cleanly.
+- **Compact payload (`< 90 KB`, currently `87.5 KB` + `36.3 KB` lazy Studio)** — builds in `1 ms` and hot-reloads cleanly.
 - **GPU & DOM runtime hygiene:** Isolates the background layer with `contain: strict`, pauses video decoding via native Windows Z-order occlusion detection, compacts CSS with diff caching in `applyConfig()`, and batches DOM reads/writes with O(1) fast-paths to avoid layout thrashing.
 - **Loopback write authentication:** `POST /upload` and `POST /delete_media` require a per-session 128-bit OS CSPRNG `X-Agy-Wp-Token` (constant-time verified) plus loopback/app `Origin` validation, along with strict path traversal protection (`..`, `%2e%2e`).
 - **Namespace isolation:** All DOM IDs, CSS variables, storage keys, CDP bindings, and auto-start tasks are scoped under `agy-wp-*`.
@@ -99,9 +99,9 @@ Measured directly on Windows against a live Antigravity window playing a `1080p`
 | **Daemon Working Set RAM** | `63.06 MB` | `1.62 – 1.64 MB` | **`0.89 – 1.21 MB`** *(idle / streaming 1080p)* | **26–45%** lower vs upstream (**~52–70×** vs legacy) |
 | **Daemon Private Memory** | `86.42 MB` | `0.95 – 1.34 MB` *(MSVC)* | **`2.62 MB`** *(MinGW GNU)* | **~33×** lower vs legacy |
 | **Daemon live CPU** | — | — | **`0.000%`** *(2.1s sample, adaptive 3s poll)* | Virtually zero |
-| **Payload size (`dist/*.js`)** | `1,744.2 KB` | `278.6 KB` | **`86.6 KB`** + **`36.3 KB`** Studio *(lazy)* | **3.2×** smaller than upstream (**20.1×** vs legacy) |
+| **Payload size (`dist/*.js`)** | `1,744.2 KB` | `278.6 KB` | **`87.5 KB`** + **`36.3 KB`** Studio *(lazy)* | **3.2×** smaller than upstream (**19.9×** vs legacy) |
 | **Payload build time** | Python + Pillow | `1 ms` | **`1 ms`** | Instant |
-| **Active `<style>` (`styleBytes`)** | `53,020 bytes` | `22,610 bytes` | **`21,424 bytes`** *(compact + diff cache, + `319 B` metrics)* | **59.6%** smaller vs legacy |
+| **Active `<style>` (`styleBytes`)** | `53,020 bytes` | `22,610 bytes` | **`21,594 bytes`** *(compact + diff cache, + `319 B` metrics)* | **59.3%** smaller vs legacy |
 | **Runtime `applyConfig()` latency** | — | — | **`0.22 ms`** *(20-run avg · `4` injected top DOM nodes)* | Ultra-fast sub-0.3 ms |
 | **Bundled repo media assets** | `~25 MB` | `~25 MB` | **`0 B`** | **100%** removed |
 | **Global CSS `:has()` / `:is()`** | `7` rules | `0` | **`0`** | **100%** eliminated |
@@ -156,7 +156,7 @@ cd agy-wallpaper
 1. Open **Antigravity** — click the **Wallpaper** icon button in the top titlebar, directly to the left of **`⋮`**.
 2. Inside **Wallpaper Studio**:
    - Click **Upload Image / Video** or **drag & drop** any supported file onto the modal to add it to the unified **Wallpaper Library**.
-   - Adjust **Dim** and **Chat Overlay** independently for comfortable text contrast.
+   - Adjust **Background Brightness (`0–100%`)** (lowers overall window wallpaper brightness toward black) and **Chat Blur (`0–100%`)** (progressively blurs the chat background up to match the sidebar & header).
    - Enable **Sync with Wallpaper** to automatically match UI colors to your active image/video, or pick one of the 4 built-in presets.
    - Choose your composer frame style: **Default**, **Glass**, or **Liquid Glass**.
    - Flip the **Mod ON / OFF** switch in the header anytime to temporarily revert to native Antigravity styling without uninstalling.

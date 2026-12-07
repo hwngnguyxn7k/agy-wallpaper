@@ -47,8 +47,8 @@
   const STORAGE_THEME = 'agy_wp_theme_v1';
   const STORAGE_BUBBLE = 'agy_wp_bubble_v1';
   const STORAGE_INPUT = 'agy_wp_input_v1';
-  const STORAGE_DIMMING = 'agy_wp_dimming_v1';
-  const STORAGE_CHAT_OVERLAY = 'agy_wp_chat_overlay_v1';
+  const STORAGE_BRIGHTNESS = 'agy_wp_brightness_v1';
+  const STORAGE_CHAT_BLUR = 'agy_wp_chat_blur_v1';
   const STORAGE_MOD_ENABLED = 'agy_wp_mod_enabled_v1';
   const STORAGE_WP_MODE = 'agy_wp_mode_v1';
   const STORAGE_CUSTOM_WP = 'agy_wp_custom_wp_v1';
@@ -312,8 +312,10 @@
     const bubbleName = THEMES[rawBubble] ? rawBubble : themeName;
     const rawInput = localStorage.getItem(STORAGE_INPUT) || init.inputStyle || 'glass';
     const inputStyle = INPUT_STYLES[rawInput] ? rawInput : 'glass';
-    const dimming = clampInt(localStorage.getItem(STORAGE_DIMMING) ?? init.dimming, 0, 90, 35);
-    const chatOverlay = clampInt(localStorage.getItem(STORAGE_CHAT_OVERLAY) ?? init.chatOverlay, 0, 95, 35);
+    const rawBrightness = localStorage.getItem(STORAGE_BRIGHTNESS) ?? init.brightness;
+    const brightness = clampInt(rawBrightness, 0, 100, 75);
+    const rawChatBlur = localStorage.getItem(STORAGE_CHAT_BLUR) ?? init.chatBlur;
+    const chatBlur = clampInt(rawChatBlur, 0, 100, 0);
     const storedMod = localStorage.getItem(STORAGE_MOD_ENABLED);
     const modEnabled = storedMod !== null
       ? storedMod !== 'false'
@@ -337,8 +339,8 @@
       themeName,
       bubbleName,
       inputStyle,
-      dimming,
-      chatOverlay,
+      brightness,
+      chatBlur,
       modEnabled,
       wpEnabled: modEnabled,
       wpMode,
@@ -530,7 +532,7 @@
   }
 
   // Offscreen canvas pre-baked ambient blur for outer shell (sidebar + header outside chat pane; 0 live backdrop-filter blur)
-  function syncAmbientBlur(srcUrl, overlayRgb, overlayAlpha, tintBg, deferMs = 0) {
+  function syncAmbientBlur(srcUrl, darknessAlpha, tintBg, deferMs = 0) {
     if (window.__AGY_WP_BLUR_TIMER__) {
       clearTimeout(window.__AGY_WP_BLUR_TIMER__);
       window.__AGY_WP_BLUR_TIMER__ = 0;
@@ -546,7 +548,7 @@
       window.__AGY_WP_BLUR_CACHE__ = new Map();
     }
     const cache = window.__AGY_WP_BLUR_CACHE__;
-    const key = `${srcUrl.slice(0, 64)}|${srcUrl.length}|${overlayRgb}|${overlayAlpha.toFixed(3)}|${tintBg}|${AMBIENT_BLUR_PX}`;
+    const key = `${srcUrl.slice(0, 64)}|${srcUrl.length}|${darknessAlpha.toFixed(3)}|${tintBg}|${AMBIENT_BLUR_PX}`;
     const cached = cache.get(key);
     if (cached) {
       putBlurCache(key, cached);
@@ -589,12 +591,12 @@
           }
           srcCanvas.width = 0;
           srcCanvas.height = 0;
-          if (overlayAlpha > 0) {
-            ctx.fillStyle = `rgba(${overlayRgb}, ${overlayAlpha})`;
-            ctx.fillRect(0, 0, w, h);
-          }
           if (tintBg) {
             ctx.fillStyle = tintBg;
+            ctx.fillRect(0, 0, w, h);
+          }
+          if (darknessAlpha > 0) {
+            ctx.fillStyle = `rgba(0, 0, 0, ${darknessAlpha})`;
             ctx.fillRect(0, 0, w, h);
           }
           const applyBakedUrl = (bakedUrl) => {
@@ -876,7 +878,7 @@
     }
   }
 
-  function syncMediaLayer(st, mainTheme, wpImageUrl, wpVideoUrl, isVideoMode, overlayRgb, overlayAlpha, chatAlpha, deferMs = 0) {
+  function syncMediaLayer(st, mainTheme, wpImageUrl, wpVideoUrl, isVideoMode, overlayRgb, darknessAlpha, chatBlurPct, deferMs = 0) {
     const chatBody = findChatBody();
     let layer = document.getElementById('agy-wp-bg');
     if (layer && (layer.tagName !== 'AGY-WP-BG' || (chatBody && layer.parentElement !== chatBody))) {
@@ -910,10 +912,20 @@
     const videoEl = document.getElementById('agy-wp-video');
     const imgEl = document.getElementById('agy-wp-img');
     const scrimEl = document.getElementById('agy-wp-scrim');
-    const combinedAlpha = Number((1 - (1 - overlayAlpha) * (1 - chatAlpha)).toFixed(3));
+    const blurRatio = Math.max(0, Math.min(1, chatBlurPct / 100));
+    const blurPx = Number((blurRatio * 16).toFixed(2));
+    const blurScale = blurRatio > 0 ? Number((1 + blurRatio * 0.06).toFixed(4)) : 1;
+    const frostAlpha = Number((blurRatio * (mainTheme.isLight ? 0.44 : 0.34)).toFixed(3));
     if (scrimEl) {
-      scrimEl.style.backgroundColor = `rgba(${overlayRgb}, ${combinedAlpha})`;
-      scrimEl.style.opacity = '1';
+      const bg = darknessAlpha > 0 && frostAlpha > 0
+        ? `linear-gradient(rgba(0,0,0,${darknessAlpha}),rgba(0,0,0,${darknessAlpha})),rgba(${overlayRgb},${frostAlpha})`
+        : darknessAlpha > 0
+        ? `rgba(0,0,0,${darknessAlpha})`
+        : frostAlpha > 0
+        ? `rgba(${overlayRgb},${frostAlpha})`
+        : 'transparent';
+      scrimEl.style.background = bg;
+      scrimEl.style.opacity = bg === 'transparent' ? '0' : '1';
     }
 
     if (isVideoMode && wpVideoUrl) {
@@ -925,12 +937,8 @@
       videoEl.removeAttribute('autoplay');
       videoEl.disablePictureInPicture = true;
       videoEl.disableRemotePlayback = true;
-      videoEl.style.left = '0';
-      videoEl.style.transform = 'none';
-      videoEl.style.width = '100%';
-      videoEl.style.height = '100%';
-      videoEl.style.objectFit = 'cover';
-      videoEl.style.objectPosition = 'center center';
+      videoEl.style.transform = blurScale > 1 ? `scale(${blurScale})` : 'none';
+      videoEl.style.filter = blurPx > 0 ? `blur(${blurPx}px)` : 'none';
       videoEl.style.display = 'block';
       if (!/^(?:data|blob|file):/i.test(wpVideoUrl)) {
         videoEl.crossOrigin = 'anonymous';
@@ -947,13 +955,12 @@
         const curSt = getState();
         if (!curSt.modEnabled || curSt.wpMode !== 'video') return;
         const curTheme = getEffectiveTheme(curSt);
-        const curRgb = curTheme.overlayRgb || '8, 10, 18';
-        const curAlpha = Number((curSt.dimming / 100).toFixed(3));
+        const curDark = Number(((100 - curSt.brightness) / 100).toFixed(3));
         const frame = (window.__AGY_WP_VIDEO_FRAME_SRC__ === wpVideoUrl && window.__AGY_WP_VIDEO_FRAME__)
           ? window.__AGY_WP_VIDEO_FRAME__
           : captureVideoFrame(videoEl, wpVideoUrl);
         if (frame) {
-          syncAmbientBlur(frame, curRgb, curAlpha, curTheme.sidebarBg || curTheme.headerBg || '', delay);
+          syncAmbientBlur(frame, curDark, curTheme.sidebarBg || curTheme.headerBg || '', delay);
           if (curSt.autoColor && curSt.customVideo) {
             const cache = window.__AGY_WP_PALETTE_CACHE__;
             if (!(cache instanceof Map) || !cache.has(curSt.customVideo)) {
@@ -988,12 +995,8 @@
 
     releaseVideoDecoder(videoEl);
     if (imgEl && wpImageUrl) {
-      imgEl.style.left = '0';
-      imgEl.style.transform = 'none';
-      imgEl.style.width = '100%';
-      imgEl.style.height = '100%';
-      imgEl.style.objectFit = 'cover';
-      imgEl.style.objectPosition = 'center center';
+      imgEl.style.transform = blurScale > 1 ? `scale(${blurScale})` : 'none';
+      imgEl.style.filter = blurPx > 0 ? `blur(${blurPx}px)` : 'none';
       imgEl.style.display = 'block';
       if (!/^(?:data|blob|file):/i.test(wpImageUrl)) {
         imgEl.crossOrigin = 'anonymous';
@@ -1009,7 +1012,7 @@
       } else {
         imgEl.style.opacity = '1';
       }
-      syncAmbientBlur(wpImageUrl, overlayRgb, overlayAlpha, mainTheme.sidebarBg || mainTheme.headerBg || '', deferMs);
+      syncAmbientBlur(wpImageUrl, darknessAlpha, mainTheme.sidebarBg || mainTheme.headerBg || '', deferMs);
     }
   }
 
@@ -1017,8 +1020,8 @@
     const prev = getState();
     const hasOverrides = overrides && Object.keys(overrides).length > 0;
     const st = hasOverrides ? { ...prev, ...overrides } : { ...prev };
-    st.dimming = clampInt(st.dimming, 0, 90, 35);
-    st.chatOverlay = clampInt(st.chatOverlay, 0, 95, 35);
+    st.brightness = clampInt(st.brightness, 0, 100, 75);
+    st.chatBlur = clampInt(st.chatBlur, 0, 100, 0);
     if (overrides.modEnabled !== undefined) st.modEnabled = Boolean(overrides.modEnabled);
     else if (overrides.wpEnabled !== undefined) st.modEnabled = Boolean(overrides.wpEnabled);
     st.wpEnabled = st.modEnabled;
@@ -1032,8 +1035,8 @@
         if (!hasOverrides || st.themeName !== prev.themeName) localStorage.setItem(STORAGE_THEME, st.themeName);
         if (!hasOverrides || st.bubbleName !== prev.bubbleName) localStorage.setItem(STORAGE_BUBBLE, st.bubbleName);
         if (!hasOverrides || st.inputStyle !== prev.inputStyle) localStorage.setItem(STORAGE_INPUT, st.inputStyle);
-        if (!hasOverrides || st.dimming !== prev.dimming) localStorage.setItem(STORAGE_DIMMING, String(st.dimming));
-        if (!hasOverrides || st.chatOverlay !== prev.chatOverlay) localStorage.setItem(STORAGE_CHAT_OVERLAY, String(st.chatOverlay));
+        if (!hasOverrides || st.brightness !== prev.brightness) localStorage.setItem(STORAGE_BRIGHTNESS, String(st.brightness));
+        if (!hasOverrides || st.chatBlur !== prev.chatBlur) localStorage.setItem(STORAGE_CHAT_BLUR, String(st.chatBlur));
         if (!hasOverrides || st.modEnabled !== prev.modEnabled) localStorage.setItem(STORAGE_MOD_ENABLED, String(st.modEnabled));
         if (!hasOverrides || st.wpMode !== prev.wpMode) localStorage.setItem(STORAGE_WP_MODE, st.wpMode);
         if (overrides.customWp !== undefined) localStorage.setItem(STORAGE_CUSTOM_WP, overrides.customWp);
@@ -1192,12 +1195,15 @@
       return;
     }
 
-    const overlayAlpha = Number((st.dimming / 100).toFixed(3));
-    const chatAlpha = Number((st.chatOverlay / 100).toFixed(3));
+    const darknessAlpha = Number(((100 - st.brightness) / 100).toFixed(3));
+    const chatFrostAlpha = Number(((st.chatBlur / 100) * (mainTheme.isLight ? 0.44 : 0.34)).toFixed(3));
     const overlayRgb = mainTheme.overlayRgb || '8, 10, 18';
     const isLight = Boolean(mainTheme.isLight);
     const hasCustomMedia = Boolean((isVideoMode && wpVideoUrl) || (!isVideoMode && wpUrl));
     const fallbackPureBg = mainTheme.pureBg || `radial-gradient(circle at 75% 30%, ${mainTheme.glow} 0%, transparent 60%), linear-gradient(160deg, rgba(${overlayRgb}, 0.96) 0%, #070910 100%)`;
+    const shellPureBg = (!hasCustomMedia && darknessAlpha > 0)
+      ? `linear-gradient(rgba(0, 0, 0, ${darknessAlpha}), rgba(0, 0, 0, ${darknessAlpha})), ${fallbackPureBg}`
+      : fallbackPureBg;
 
     const ptGuard = ':not([data-agy-management-page]):not([data-agy-powertools-root])';
 
@@ -1207,7 +1213,7 @@
         overflow: hidden !important;
         margin: 0 !important;
         border-radius: 0 !important;
-        background: ${hasCustomMedia ? 'transparent' : (chatAlpha > 0 ? `rgba(${overlayRgb}, ${chatAlpha})` : 'transparent')} !important;
+        background: ${hasCustomMedia ? 'transparent' : (chatFrostAlpha > 0 ? `rgba(${overlayRgb}, ${chatFrostAlpha})` : 'transparent')} !important;
         background-image: none !important;
         backdrop-filter: none !important;
         transition: background-color 0.2s ease !important;
@@ -1238,7 +1244,7 @@
       .agy-shell {
         position: relative !important;
         isolation: isolate !important;
-        background-image: ${fallbackPureBg} !important;
+        background-image: ${shellPureBg} !important;
         background-size: cover !important;
         background-position: center center !important;
         background-repeat: no-repeat !important;
@@ -1518,7 +1524,7 @@
       }
     ` : '';
 
-    syncMediaLayer(st, mainTheme, wpUrl, wpVideoUrl, isVideoMode, overlayRgb, overlayAlpha, chatAlpha, opts.debounceSave ? 50 : 0);
+    syncMediaLayer(st, mainTheme, wpUrl, wpVideoUrl, isVideoMode, overlayRgb, darknessAlpha, st.chatBlur, opts.debounceSave ? 50 : 0);
     if (typeof hookShellMetrics === 'function') {
       hookShellMetrics(true);
     }
@@ -1545,10 +1551,15 @@
       }
     `;
 
+    const chromeDarkOverlay = darknessAlpha > 0
+      ? `background-image: linear-gradient(rgba(0, 0, 0, ${darknessAlpha}), rgba(0, 0, 0, ${darknessAlpha})) !important;`
+      : 'background-image: none !important;';
+
     const headerCss = `
       .agy-shell [data-main-content-header],
       .agy-shell [class*="@container/titlebar"] {
-        background: ${mainTheme.headerBg || 'rgba(10, 14, 24, 0.28)'} !important;
+        background-color: ${mainTheme.headerBg || 'rgba(10, 14, 24, 0.28)'} !important;
+        ${chromeDarkOverlay}
         backdrop-filter: none !important;
         border-bottom: 1px solid ${mainTheme.headerBorder || 'rgba(167, 139, 250, 0.12)'} !important;
       }
@@ -1568,7 +1579,8 @@
       .agy-shell aside,
       .agy-shell [data-sidebar="true"],
       .agy-shell .bg-sidebar:not(.surface-opaque) {
-        background: ${sidebarBg} !important;
+        background-color: ${sidebarBg} !important;
+        ${chromeDarkOverlay}
         backdrop-filter: none !important;
       }
       .agy-shell [data-testid="title-menu-bar"] .surface-opaque,
@@ -2146,8 +2158,8 @@
     STORAGE_THEME,
     STORAGE_BUBBLE,
     STORAGE_INPUT,
-    STORAGE_DIMMING,
-    STORAGE_CHAT_OVERLAY,
+    STORAGE_BRIGHTNESS,
+    STORAGE_CHAT_BLUR,
     STORAGE_MOD_ENABLED,
     STORAGE_WP_MODE,
     STORAGE_CUSTOM_WP,

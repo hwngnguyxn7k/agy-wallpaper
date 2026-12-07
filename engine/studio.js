@@ -6,8 +6,8 @@ window.__AGY_WP_LAZY_STUDIO__ = function(ctx) {
     STORAGE_THEME,
     STORAGE_BUBBLE,
     STORAGE_INPUT,
-    STORAGE_DIMMING,
-    STORAGE_CHAT_OVERLAY,
+    STORAGE_BRIGHTNESS,
+    STORAGE_CHAT_BLUR,
     STORAGE_MOD_ENABLED,
     STORAGE_WP_MODE,
     STORAGE_CUSTOM_WP,
@@ -34,8 +34,8 @@ window.__AGY_WP_LAZY_STUDIO__ = function(ctx) {
       title: 'Wallpaper Studio',
       modOn: 'On',
       modOff: 'Off',
-      dim: 'Dim',
-      chatOverlay: 'Chat Overlay',
+      brightness: 'Background Brightness',
+      chatBlur: 'Chat Blur',
       modeImage: 'Image',
       modeVideo: 'Video',
       uploadBtn: 'Upload',
@@ -71,8 +71,8 @@ window.__AGY_WP_LAZY_STUDIO__ = function(ctx) {
       title: 'Wallpaper Studio',
       modOn: 'Đang bật',
       modOff: 'Đã tắt',
-      dim: 'Độ tối nền',
-      chatOverlay: 'Phủ vùng Chat',
+      brightness: 'Độ sáng nền',
+      chatBlur: 'Độ mờ khung chat',
       modeImage: 'Ảnh',
       modeVideo: 'Video',
       uploadBtn: 'Tải lên',
@@ -338,17 +338,17 @@ window.__AGY_WP_LAZY_STUDIO__ = function(ctx) {
         <div style="background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:10px 14px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;">
           <div style="display:flex;flex-direction:column;gap:6px;min-width:0;">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-              <span style="font-size:11.5px;font-weight:500;color:#d4d4d8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${t(lang, 'dim')}</span>
-              <span id="agy-wp-dim-val" style="font-size:11px;font-variant-numeric:tabular-nums;color:${mainTheme.primary};font-weight:600;">${st.dimming}%</span>
+              <span style="font-size:11.5px;font-weight:500;color:#d4d4d8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${t(lang, 'brightness')}</span>
+              <span id="agy-wp-bright-val" style="font-size:11px;font-variant-numeric:tabular-nums;color:${mainTheme.primary};font-weight:600;">${st.brightness}%</span>
             </div>
-            <input id="agy-wp-dim" type="range" min="0" max="90" value="${st.dimming}" style="width:100%;min-width:0;margin:0;cursor:pointer;accent-color:#ffffff;height:4px;" />
+            <input id="agy-wp-brightness" type="range" min="0" max="100" value="${st.brightness}" style="width:100%;min-width:0;margin:0;cursor:pointer;accent-color:#ffffff;height:4px;" />
           </div>
           <div style="display:flex;flex-direction:column;gap:6px;min-width:0;">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-              <span style="font-size:11.5px;font-weight:500;color:#d4d4d8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${t(lang, 'chatOverlay')}</span>
-              <span id="agy-wp-chat-val" style="font-size:11px;font-variant-numeric:tabular-nums;color:${mainTheme.primary};font-weight:600;">${st.chatOverlay}%</span>
+              <span style="font-size:11.5px;font-weight:500;color:#d4d4d8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${t(lang, 'chatBlur')}</span>
+              <span id="agy-wp-blur-val" style="font-size:11px;font-variant-numeric:tabular-nums;color:${mainTheme.primary};font-weight:600;">${st.chatBlur}%</span>
             </div>
-            <input id="agy-wp-chat-overlay" type="range" min="0" max="95" value="${st.chatOverlay}" style="width:100%;min-width:0;margin:0;cursor:pointer;accent-color:${mainTheme.primary};height:4px;" />
+            <input id="agy-wp-chat-blur" type="range" min="0" max="100" value="${st.chatBlur}" style="width:100%;min-width:0;margin:0;cursor:pointer;accent-color:${mainTheme.primary};height:4px;" />
           </div>
         </div>
 
@@ -422,7 +422,7 @@ window.__AGY_WP_LAZY_STUDIO__ = function(ctx) {
       </div>
 
       <div id="agy-wp-import-box" style="display:none;flex-direction:column;gap:6px;padding:10px 18px;border-top:1px solid rgba(255,255,255,0.08);background:rgba(0,0,0,0.28);flex-shrink:0;">
-        <textarea id="agy-wp-import-text" rows="3" placeholder='{"themeName":"Midnight Obsidian","autoColor":true,"dimming":35,"chatOverlay":35}' style="width:100%;box-sizing:border-box;background:rgba(0,0,0,0.42);color:#f4f4f5;border:1px solid ${mainTheme.borderColor};border-radius:7px;padding:7px 9px;font-family:monospace;font-size:11.5px;resize:vertical;"></textarea>
+        <textarea id="agy-wp-import-text" rows="3" placeholder='{"themeName":"Midnight Obsidian","autoColor":true,"brightness":75,"chatBlur":0}' style="width:100%;box-sizing:border-box;background:rgba(0,0,0,0.42);color:#f4f4f5;border:1px solid ${mainTheme.borderColor};border-radius:7px;padding:7px 9px;font-family:monospace;font-size:11.5px;resize:vertical;"></textarea>
         <div style="display:flex;justify-content:flex-end;align-items:center;gap:6px;">
           <span id="agy-wp-import-msg" style="font-size:11px;color:#fca5a5;"></span>
           <button id="agy-wp-import-apply" type="button" class="agy-wp-btn-anim" style="padding:4px 10px;border-radius:6px;background:${mainTheme.primary};color:#090d16;font-weight:600;font-size:11px;border:none;cursor:pointer;">${t(lang, 'applyJson')}</button>
@@ -440,10 +440,10 @@ window.__AGY_WP_LAZY_STUDIO__ = function(ctx) {
     `;
 
     const statusEl = container.querySelector('#agy-wp-status');
-    const dimSlider = container.querySelector('#agy-wp-dim');
-    const dimVal = container.querySelector('#agy-wp-dim-val');
-    const chatSlider = container.querySelector('#agy-wp-chat-overlay');
-    const chatVal = container.querySelector('#agy-wp-chat-val');
+    const brightSlider = container.querySelector('#agy-wp-brightness');
+    const brightVal = container.querySelector('#agy-wp-bright-val');
+    const blurSlider = container.querySelector('#agy-wp-chat-blur');
+    const blurVal = container.querySelector('#agy-wp-blur-val');
     const uploadBtn = container.querySelector('#agy-wp-upload-btn');
     const uploadInput = container.querySelector('#agy-wp-upload');
     const clearBtn = container.querySelector('#agy-wp-clear-media');
@@ -451,15 +451,15 @@ window.__AGY_WP_LAZY_STUDIO__ = function(ctx) {
     const autoColorBtn = container.querySelector('#agy-wp-auto-color-btn');
     const dialogEl = document.getElementById('agy-wp-modal-dialog');
 
-    dimSlider.addEventListener('input', (e) => {
+    brightSlider.addEventListener('input', (e) => {
       const v = parseInt(e.target.value, 10);
-      dimVal.textContent = `${v}%`;
-      applyConfig({ dimming: v }, { debounceSave: true });
+      brightVal.textContent = `${v}%`;
+      applyConfig({ brightness: v }, { debounceSave: true });
     });
-    chatSlider.addEventListener('input', (e) => {
+    blurSlider.addEventListener('input', (e) => {
       const v = parseInt(e.target.value, 10);
-      chatVal.textContent = `${v}%`;
-      applyConfig({ chatOverlay: v }, { debounceSave: true });
+      blurVal.textContent = `${v}%`;
+      applyConfig({ chatBlur: v }, { debounceSave: true });
     });
 
     autoColorBtn.addEventListener('click', () => {
@@ -765,7 +765,7 @@ window.__AGY_WP_LAZY_STUDIO__ = function(ctx) {
         }
         const allowed = {};
         const keys = [
-          'themeName', 'bubbleName', 'inputStyle', 'dimming', 'chatOverlay',
+          'themeName', 'bubbleName', 'inputStyle', 'brightness', 'chatBlur',
           'modEnabled', 'wpMode', 'autoColor',
           'customWp', 'customVideo', 'savedImages', 'savedVideos', 'lang'
         ];
@@ -781,8 +781,8 @@ window.__AGY_WP_LAZY_STUDIO__ = function(ctx) {
 
     container.querySelector('#agy-wp-reset-btn').addEventListener('click', () => {
       [
-        STORAGE_THEME, STORAGE_BUBBLE, STORAGE_INPUT, STORAGE_DIMMING,
-        STORAGE_CHAT_OVERLAY, STORAGE_MOD_ENABLED,
+        STORAGE_THEME, STORAGE_BUBBLE, STORAGE_INPUT, STORAGE_BRIGHTNESS,
+        STORAGE_CHAT_BLUR, STORAGE_MOD_ENABLED,
         STORAGE_WP_MODE, STORAGE_CUSTOM_WP,
         STORAGE_CUSTOM_VIDEO, STORAGE_AUTO_COLOR
       ].forEach((k) => localStorage.removeItem(k));
@@ -790,8 +790,8 @@ window.__AGY_WP_LAZY_STUDIO__ = function(ctx) {
         themeName: DEFAULT_THEME_KEY,
         bubbleName: DEFAULT_THEME_KEY,
         inputStyle: 'glass',
-        dimming: 35,
-        chatOverlay: 35,
+        brightness: 75,
+        chatBlur: 0,
         modEnabled: true,
         wpMode: 'image',
         autoColor: false,
