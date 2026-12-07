@@ -1,8 +1,10 @@
 use agy_wallpaper::builder::{build_payload, list_themes, BuildOptions};
 use agy_wallpaper::cdp::verify_live;
 use agy_wallpaper::daemon::{run as run_daemon, DaemonOptions};
-use agy_wallpaper::installer::{install, print_status, start_daemon, stop_daemon, uninstall};
-use agy_wallpaper::paths::AppPaths;
+use agy_wallpaper::installer::{
+    install, print_status, start_daemon, stop_daemon, sync_installed_payload, uninstall,
+};
+use agy_wallpaper::paths::{resolve_runtime_paths, AppPaths};
 use agy_wallpaper::sys::process_memory_stats;
 use std::env;
 use std::path::PathBuf;
@@ -24,9 +26,10 @@ COMMANDS:
                 [--watch-themes]
   stop        Stop running background daemon
   status      Show daemon PID, live RAM usage, payload status, and CDP port
-  install     Build payload, patch Antigravity shortcuts, register auto-start, and start daemon
-                [--no-startup] [--watch-themes]
-  uninstall   Remove auto-start, stop daemon, and restore Antigravity default UI
+  install     Build & install runtime into ~/.gemini/antigravity/agy-wallpaper/, register auto-start, and start daemon
+                [--no-startup] [--watch-themes] [--in-place]
+  uninstall   Remove auto-start, stop daemon, remove installed binaries, and restore Antigravity UI
+                [--purge]  (also delete saved wallpaper_config.json and user_media)
   verify      Live CDP inspection (themeActive, zero live blur, zero :has(), sidebar trigger)
   themes      List all configured presets in themes/themes.json
 
@@ -79,21 +82,26 @@ fn run_cli() -> Result<ExitCode, String> {
         return Ok(ExitCode::SUCCESS);
     };
     let rest = &filtered[1..];
-    let paths = AppPaths::discover(explicit_root.as_deref());
+    let source_paths = AppPaths::discover(explicit_root.as_deref());
+    let runtime_paths = resolve_runtime_paths(explicit_root.as_deref());
 
     match cmd {
         "build" => {
             let mut opts = BuildOptions {
-                themes_path: paths.themes_json.clone(),
-                engine_path: paths.engine_js.clone(),
-                out_path: paths.payload_js.clone(),
+                themes_path: source_paths.themes_json.clone(),
+                engine_path: source_paths.engine_js.clone(),
+                out_path: source_paths.payload_js.clone(),
             };
             let mut idx = 0;
+            let mut custom_out = false;
             while idx < rest.len() {
                 match rest[idx].as_str() {
                     "--themes" => opts.themes_path = PathBuf::from(take_value(rest, &mut idx, "--themes")?),
                     "--engine" => opts.engine_path = PathBuf::from(take_value(rest, &mut idx, "--engine")?),
-                    "--out" => opts.out_path = PathBuf::from(take_value(rest, &mut idx, "--out")?),
+                    "--out" => {
+                        opts.out_path = PathBuf::from(take_value(rest, &mut idx, "--out")?);
+                        custom_out = true;
+                    }
                     other => return Err(format!("Unknown build option: {other}")),
                 }
                 idx += 1;
@@ -107,12 +115,17 @@ fn run_cli() -> Result<ExitCode, String> {
                 rep.theme_names.len(),
                 rep.theme_names.join(", ")
             );
+            if !custom_out {
+                if let Some(synced) = sync_installed_payload(&source_paths) {
+                    println!("[build] Synced payload to installed runtime: {}", synced.display());
+                }
+            }
             Ok(ExitCode::SUCCESS)
         }
         "daemon" => {
             let watch_themes = rest.iter().any(|a| a == "--watch-themes");
             run_daemon(DaemonOptions {
-                paths,
+                paths: runtime_paths,
                 echo_stdout: true,
                 watch_themes,
             })
@@ -121,7 +134,7 @@ fn run_cli() -> Result<ExitCode, String> {
         }
         "start" => {
             let watch_themes = rest.iter().any(|a| a == "--watch-themes");
-            let pid = start_daemon(&paths, watch_themes).map_err(|e| e.to_string())?;
+            let pid = start_daemon(&runtime_paths, watch_themes).map_err(|e| e.to_string())?;
             let ram = process_memory_stats(pid)
                 .map(|m| format!(" ({:.2} MB RAM)", m.working_set_kb as f64 / 1024.0))
                 .unwrap_or_default();
@@ -129,24 +142,27 @@ fn run_cli() -> Result<ExitCode, String> {
             Ok(ExitCode::SUCCESS)
         }
         "stop" => {
-            match stop_daemon(&paths).map_err(|e| e.to_string())? {
+            match stop_daemon(&runtime_paths).map_err(|e| e.to_string())? {
                 Some(pid) => println!("[stop] Stopped daemon (PID {pid})."),
                 None => println!("[stop] Daemon is not running."),
             }
             Ok(ExitCode::SUCCESS)
         }
         "status" => {
-            print_status(&paths);
+            print_status(&runtime_paths);
             Ok(ExitCode::SUCCESS)
         }
         "install" => {
             let no_startup = rest.iter().any(|a| a == "--no-startup");
             let watch_themes = rest.iter().any(|a| a == "--watch-themes");
-            install(&paths, no_startup, watch_themes).map_err(|e| e.to_string())?;
+            let in_place = rest.iter().any(|a| a == "--in-place");
+            install(&source_paths, no_startup, watch_themes, in_place)
+                .map_err(|e| e.to_string())?;
             Ok(ExitCode::SUCCESS)
         }
         "uninstall" => {
-            uninstall(&paths).map_err(|e| e.to_string())?;
+            let purge = rest.iter().any(|a| a == "--purge");
+            uninstall(&runtime_paths, purge).map_err(|e| e.to_string())?;
             Ok(ExitCode::SUCCESS)
         }
         "verify" => {
@@ -174,7 +190,12 @@ fn run_cli() -> Result<ExitCode, String> {
             Ok(ExitCode::SUCCESS)
         }
         "themes" => {
-            let list = list_themes(&paths.themes_json).map_err(|e| e.to_string())?;
+            let themes_file = if source_paths.themes_json.is_file() {
+                &source_paths.themes_json
+            } else {
+                &runtime_paths.themes_json
+            };
+            let list = list_themes(themes_file).map_err(|e| e.to_string())?;
             println!("Configured presets ({}):", list.len());
             for item in list {
                 let mode = if item.is_light { "light" } else { "dark" };

@@ -1303,7 +1303,6 @@
 
     const sidebarBg = mainTheme.sidebarBg || 'rgba(10, 14, 24, 0.34)';
     const btnBg = mainTheme.btnBg || 'rgba(24, 32, 54, 0.60)';
-    const innerBubbleBorder = bubbleTheme.innerBorder || '1px solid rgba(255, 255, 255, 0.08)';
 
     const uiInk = mainTheme.uiTextColor || (isLight ? '#0f172a' : 'rgba(248, 250, 252, 0.96)');
     const uiMutedInk = mainTheme.uiMutedColor || (isLight ? '#334155' : 'rgba(241, 245, 249, 0.88)');
@@ -1359,6 +1358,40 @@
         margin-top: 4px !important;
         box-shadow: ${isLight ? '0 4px 14px rgba(15, 23, 42, 0.08)' : '0 4px 14px rgba(0, 0, 0, 0.28)'} !important;
         box-sizing: border-box !important;
+      }
+      .agy-shell [data-testid="cascade-system-message-toolbar"] {
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+      }
+      .agy-shell [data-testid="cascade-system-message-toolbar"] > div,
+      .agy-shell [data-testid="user-message"] [data-testid="user-input-step"] > div.flex.flex-row.items-center.justify-end {
+        width: fit-content !important;
+        max-width: 100% !important;
+        background: ${isLight ? 'rgba(255, 255, 255, 0.78)' : `rgba(${overlayRgb}, 0.62)`} !important;
+        border: 1px solid ${isLight ? 'rgba(15, 23, 42, 0.12)' : 'rgba(255, 255, 255, 0.12)'} !important;
+        border-radius: 10px !important;
+        box-shadow: ${isLight ? '0 2px 10px rgba(15, 23, 42, 0.08)' : '0 2px 10px rgba(0, 0, 0, 0.26)'} !important;
+      }
+      .agy-shell [data-testid="cascade-system-message-toolbar"] > div {
+        margin: 6px 0 0 0 !important;
+        padding: 3px 10px !important;
+      }
+      .agy-shell [data-testid="user-message"] [data-testid="user-input-step"] > div.flex.flex-row.items-center.justify-end {
+        margin-top: 2px !important;
+        padding: 2px 8px !important;
+      }
+      .agy-shell [data-testid="cascade-system-message-toolbar"] .text-muted-foreground,
+      .agy-shell [data-testid="cascade-system-message-toolbar"] button,
+      .agy-shell [data-testid="cascade-system-message-toolbar"] span,
+      .agy-shell [data-testid="user-message"] [data-testid="user-input-step"] > div.flex.flex-row.items-center.justify-end .text-muted-foreground,
+      .agy-shell [data-testid="user-message"] [data-testid="user-input-step"] > div.flex.flex-row.items-center.justify-end button,
+      .agy-shell [data-testid="user-message"] [data-testid="user-input-step"] > div.flex.flex-row.items-center.justify-end span {
+        color: ${uiMutedInk} !important;
+        text-shadow: ${isLight ? 'none' : '0 1px 2px rgba(0, 0, 0, 0.7)'};
+      }
+      .agy-shell [data-testid="cascade-system-message-toolbar"] button:hover,
+      .agy-shell [data-testid="user-message"] [data-testid="user-input-step"] > div.flex.flex-row.items-center.justify-end button:hover {
+        color: ${uiInk} !important;
       }
       .agy-shell [data-testid="agent-response"] .md-table-bleed,
       .agy-shell [data-testid="agent-response"] .md-table-host {
@@ -1583,27 +1616,38 @@
         box-shadow: 0 2px 12px rgba(0, 0, 0, 0.25) !important;
       }
 
-      .agy-user-bubble-frame {
-        background: ${bubbleTheme.frameBg} !important;
+      body[data-agy-theme] .agy-shell .agy-user-bubble-frame,
+      .agy-shell .agy-user-bubble-frame {
+        background: transparent !important;
+        background-color: transparent !important;
+        background-image: none !important;
+        border: none !important;
         border-radius: 14px !important;
-        box-shadow: 0 4px 18px rgba(0, 0, 0, 0.38), 0 0 12px ${bubbleTheme.glow} !important;
+        box-shadow: none !important;
         position: relative !important;
         overflow: visible !important;
-        padding: 1.2px !important;
+        padding: 0 !important;
       }
 
-      .agy-user-bubble {
-        background: ${bubbleTheme.bg} !important;
-        border-radius: 13px !important;
+      body[data-agy-theme] .agy-shell .agy-user-bubble,
+      .agy-shell [data-testid="user-message-bubble"],
+      .agy-shell .agy-user-bubble {
+        background: ${isLight ? 'rgba(219, 234, 254, 0.74)' : 'rgba(25, 38, 64, 0.68)'} !important;
+        background-color: ${isLight ? 'rgba(219, 234, 254, 0.74)' : 'rgba(25, 38, 64, 0.68)'} !important;
+        background-image: none !important;
+        backdrop-filter: none !important;
+        border: 1px solid ${isLight ? 'rgba(59, 130, 246, 0.28)' : 'rgba(96, 165, 250, 0.34)'} !important;
+        border-radius: 14px !important;
         padding: 8px 16px !important;
-        color: ${bubbleTheme.textColor} !important;
-        border: ${innerBubbleBorder} !important;
+        color: ${isLight ? '#0f172a' : '#f8fafc'} !important;
+        box-shadow: ${isLight ? '0 4px 14px rgba(15, 23, 42, 0.08)' : '0 4px 14px rgba(0, 0, 0, 0.28)'} !important;
         overflow: visible !important;
         font-weight: 450 !important;
       }
 
-      .agy-user-bubble * {
-        color: ${bubbleTheme.textColor} !important;
+      body[data-agy-theme] .agy-shell .agy-user-bubble *,
+      .agy-shell [data-testid="user-message-bubble"] * {
+        color: ${isLight ? '#0f172a' : '#f8fafc'} !important;
       }
 
       .surface-composer {

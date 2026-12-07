@@ -101,12 +101,75 @@ pub fn resolve_root_dir(explicit_root: Option<&Path>) -> PathBuf {
     normalize_path(env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
 }
 
-pub fn resolve_daemon_exe() -> PathBuf {
-    let daemon_name = if cfg!(windows) {
+pub fn default_install_dir() -> PathBuf {
+    if let Some(custom) = env::var_os("AGY_WP_INSTALL_DIR").filter(|v| !v.is_empty()) {
+        return normalize_path(PathBuf::from(custom));
+    }
+
+    #[cfg(windows)]
+    {
+        let home = env::var_os("USERPROFILE")
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from);
+        if let Some(h) = home {
+            return normalize_path(h.join(".gemini").join("antigravity").join("agy-wallpaper"));
+        }
+        let appdata = env::var_os("APPDATA")
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from("."));
+        normalize_path(appdata.join("Antigravity").join("agy-wallpaper"))
+    }
+    #[cfg(not(windows))]
+    {
+        let home = env::var_os("HOME")
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from("."));
+        normalize_path(home.join(".gemini").join("antigravity").join("agy-wallpaper"))
+    }
+}
+
+pub fn daemon_binary_name() -> &'static str {
+    if cfg!(windows) {
         "agy-wallpaper-daemon.exe"
     } else {
         "agy-wallpaper-daemon"
-    };
+    }
+}
+
+pub fn cli_binary_name() -> &'static str {
+    if cfg!(windows) {
+        "agy-wallpaper.exe"
+    } else {
+        "agy-wallpaper"
+    }
+}
+
+pub fn is_installed_runtime(dir: &Path) -> bool {
+    dir.join("dist").join("wallpaper_payload.js").is_file()
+        || dir.join("bin").join(daemon_binary_name()).is_file()
+}
+
+pub fn resolve_runtime_paths(explicit_root: Option<&Path>) -> AppPaths {
+    if explicit_root.is_some()
+        || env::var_os("AGY_WP_ROOT_DIR")
+            .filter(|v| !v.is_empty())
+            .is_some()
+    {
+        return AppPaths::discover(explicit_root);
+    }
+
+    let install_dir = default_install_dir();
+    if is_installed_runtime(&install_dir) {
+        return AppPaths::discover(Some(&install_dir));
+    }
+
+    AppPaths::discover(None)
+}
+
+pub fn resolve_daemon_exe() -> PathBuf {
+    let daemon_name = daemon_binary_name();
 
     if let Ok(exe) = env::current_exe() {
         if let Some(dir) = exe.parent() {
@@ -119,6 +182,14 @@ pub fn resolve_daemon_exe() -> PathBuf {
     }
 
     PathBuf::from(daemon_name)
+}
+
+pub fn resolve_daemon_exe_for(paths: &AppPaths) -> PathBuf {
+    let installed_bin = paths.root.join("bin").join(daemon_binary_name());
+    if installed_bin.is_file() {
+        return installed_bin;
+    }
+    resolve_daemon_exe()
 }
 
 pub fn resolve_port_file() -> PathBuf {
@@ -212,5 +283,15 @@ mod tests {
         assert!(paths.user_media_dir.is_dir());
         assert!(paths.payload_js.ends_with("wallpaper_payload.js"));
         assert!(paths.config_json.ends_with("wallpaper_config.json"));
+    }
+
+    #[test]
+    fn default_install_dir_lives_under_antigravity() {
+        let dir = default_install_dir();
+        let s = dir.to_string_lossy().replace('\\', "/").to_lowercase();
+        assert!(
+            s.ends_with("/antigravity/agy-wallpaper"),
+            "Unexpected default install dir: {s}"
+        );
     }
 }

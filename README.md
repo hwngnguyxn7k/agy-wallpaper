@@ -42,8 +42,9 @@ Hệ thống tách làm hai lớp gọn nhẹ để bền vững qua các bản 
 ```text
 Antigravity UI (Chromium/Electron)
   ▲  │
-  │  ├── CDP cục bộ (DevToolsActivePort) ──▶ agy-wallpaper-daemon (Rust, ~1.2 MB RAM idle)
-  │  │     • Nạp dist/wallpaper_payload.js (~81 KB), tự hot-reload khi build lại
+  │  ├── CDP cục bộ (DevToolsActivePort) ──▶ ~/.gemini/antigravity/agy-wallpaper/
+  │  │     • bin/agy-wallpaper-daemon (Rust, ~1.2 MB RAM idle)
+  │  │     • dist/wallpaper_payload.js (~83 KB), tự hot-reload khi build lại
   │  │     • Lưu cấu hình atomic vào wallpaper_config.json qua binding agyWpSaveConfig
   │  │
   │  └── HTTP Loopback 127.0.0.1:47829 ◀───┴── Media Server (std::net::TcpListener)
@@ -57,7 +58,8 @@ Antigravity UI (Chromium/Electron)
    - Tự động dò `DevToolsActivePort`, chỉ gắn vào trang giao diện Antigravity hợp lệ (`https://127.0.0.1:*`, `workbench`, `launchpad`) và bỏ qua dev server cục bộ.
    - Theo dõi `dist/wallpaper_payload.js` theo cặp `(modified, len)` để hot-reload tức thì; phục vụ media bằng streaming 64 KiB có chống trùng MD5 và giới hạn tải lên `150 MB`.
 2. **Engine giao diện runtime (`engine/core.js`) & Studio nạp lười (`engine/studio.js`):**
-   - `agy-wallpaper build` đóng gói `themes/themes.json` + `engine/core.js` thành `dist/wallpaper_payload.js` (`~81 KB`) và xuất riêng `dist/studio.js` để chỉ nạp khi người dùng bấm mở Studio.
+   - `agy-wallpaper build` đóng gói `themes/themes.json` + `engine/core.js` thành `dist/wallpaper_payload.js` (`~83 KB`) và xuất riêng `dist/studio.js` để chỉ nạp khi người dùng bấm mở Studio; nếu đã cài vào `~/.gemini/antigravity/agy-wallpaper/`, lệnh `build` tự đồng bộ payload sang đó để hot-reload tức thì.
+   - `agy-wallpaper install` tách sạch thư mục runtime cài đặt sang **`~/.gemini/antigravity/agy-wallpaper/`** (`bin/`, `dist/`, `themes/user_media/`, `wallpaper_config.json`) — sau khi cài xong bạn có thể dời hoặc xóa thư mục mã nguồn mà mod vẫn chạy bình thường.
    - Toàn bộ hiệu ứng mờ vùng ngoài khung chat (sidebar, thanh tiêu đề, menu dropdown) được dựng sẵn (**pre-baked ambient blur `14px`**) trên offscreen `<canvas>` và quản lý bằng `blob:` URL có LRU revoke.
 
 ---
@@ -81,7 +83,7 @@ Các ràng buộc kỹ thuật được kiểm tra tự động bằng bộ `car
 
 - **`0` live `backdrop-filter: blur()`** — tránh nghẽn GPU compositor khi cuộn hội thoại dài hoặc AI đang stream.
 - **`0` `:has()` và `0` `:is()`** trong CSS sinh ra — giữ tốc độ tính toán style ổn định.
-- **Kích thước payload gọn (`< 90 KB`, hiện ~81 KB)** — khởi động và hot-reload gần như tức thì (`~1 ms` build).
+- **Kích thước payload gọn (`< 90 KB`, hiện ~83 KB)** — khởi động và hot-reload gần như tức thì (`~1–2 ms` build).
 - **Bảo mật HTTP cục bộ:** mọi endpoint ghi (`POST /upload`, `POST /delete_media`) bắt buộc có header `X-Agy-Wp-Token` sinh từ OS CSPRNG (`128-bit`, so sánh constant-time) kèm kiểm tra `Origin` loopback/app; chặn path traversal (`..`, URL-encoded `%2e%2e`).
 - **Cách ly namespace:** toàn bộ DOM, CSS, storage, CDP binding và Scheduled Task dùng tiền tố riêng `agy-wp-*`.
 
@@ -95,7 +97,7 @@ Số liệu `agy-wallpaper` đo trực tiếp trên Windows với cửa sổ Ant
 | :--- | :--- | :--- | :--- | :--- |
 | **Working Set RAM daemon** | `63.06 MB` | `1.62 – 1.64 MB` | **`1.17 – 1.18 MB`** *(idle)* · `2.48 MB` *(stream)* | Thấp hơn **~28%** bản Rust gốc (**~54×** bản cũ) |
 | **Private Memory daemon** | `86.42 MB` | `0.95 – 1.34 MB` *(MSVC)* | **`2.10 MB`** *(khởi động sạch, MinGW GNU)* | Giảm **~41×** so với bản cũ |
-| **Kích thước payload (`dist/*.js`)** | `1,744.2 KB` | `278.6 KB` | **`81.2 KB`** (`83,137 B`) + `38.1 KB` Studio *(lazy)* | Nhỏ hơn **3.4×** bản Rust gốc (**21.5×** bản cũ) |
+| **Kích thước payload (`dist/*.js`)** | `1,744.2 KB` | `278.6 KB` | **`83.7 KB`** + `38.1 KB` Studio *(lazy)* | Nhỏ hơn **3.3×** bản Rust gốc (**20.8×** bản cũ) |
 | **Thời gian build payload** | Python + Pillow | `1 ms` | **`1 ms`** | Tức thì |
 | **`<style>` active (`styleBytes`)** | `53,020 bytes` | `22,610 bytes` | **`19,875 bytes`** *(+ `319 B` metrics)* | Giảm **62.5%** so với bản cũ |
 | **Độ trễ `applyConfig()` runtime** | — | — | **`0.40 ms`** (`4` DOM node tiêm vào trang) | Mượt dưới 1 ms |
@@ -114,30 +116,35 @@ Số liệu `agy-wallpaper` đo trực tiếp trên Windows với cửa sổ Ant
 
 ## Cài đặt nhanh
 
+### Cài nhanh bằng AI Agent (Antigravity / Claude / Codex)
+Chỉ cần gửi đường dẫn repo này cho AI Agent của bạn kèm câu lệnh:
+
+> *"Clone `https://github.com/hwngnguyxn7k/agy-wallpaper`, build release bằng Cargo, chạy bộ cài `scripts/install-win.ps1` (hoặc `scripts/install-unix.sh install` trên macOS/Linux) rồi kiểm tra bằng `agy-wallpaper verify`."*
+
+Sau khi cài xong, toàn bộ runtime nằm độc lập tại **`~/.gemini/antigravity/agy-wallpaper/`** — bạn có thể dời hoặc xóa thư mục source code vừa clone mà mod vẫn tự chạy bình thường.
+
 ### Windows (PowerShell)
 ```powershell
 git clone https://github.com/hwngnguyxn7k/agy-wallpaper.git
 cd agy-wallpaper
 
-# 1. Biên dịch binary release (agy-wallpaper.exe & agy-wallpaper-daemon.exe)
-cargo build --release
-
-# 2. Build payload JS (dist/wallpaper_payload.js + dist/studio.js)
-.\target\release\agy-wallpaper.exe build
-
-# 3. Cài đặt tự khởi động (Task Scheduler: AgyWallpaperDaemon) và chạy nền ngay
+# 1. Biên dịch binary release & cài runtime vào %USERPROFILE%\.gemini\antigravity\agy-wallpaper\
 .\scripts\install-win.ps1
+
+# 2. Kiểm tra trạng thái & CDP live
+.\target\release\agy-wallpaper.exe status
+.\target\release\agy-wallpaper.exe verify
 ```
 
-> Hoặc chạy trực tiếp launcher tương tác **`.\agy-wallpaper.bat`** để cài đặt, kiểm tra trạng thái, xem log hoặc gỡ cài đặt bằng menu số.
+> Hoặc mở **`.\agy-wallpaper.bat`** để dùng menu tương tác. Chạy bằng PowerShell **Run as Administrator** nếu muốn đăng ký Windows Task Scheduler (`AgyWallpaperDaemon`); nếu chạy quyền thường, bộ cài tự fallback sang `Startup\AgyWallpaperDaemon.lnk`.
 
 ### macOS / Linux
 ```bash
 git clone https://github.com/hwngnguyxn7k/agy-wallpaper.git
 cd agy-wallpaper
 
-cargo build --release
 ./scripts/install-unix.sh install
+./target/release/agy-wallpaper verify
 ```
 
 ---
@@ -164,18 +171,19 @@ cargo build --release
 | `agy-wallpaper status` | Hiển thị PID daemon, RAM tiêu thụ, trạng thái payload và cổng CDP |
 | `agy-wallpaper verify` | Kiểm tra trực tiếp trên cửa sổ Antigravity đang mở (`wallpaperActive`, `0` live blur, `0` `:has()`, nút mở Studio) |
 | `agy-wallpaper themes` | Liệt kê các preset màu tích hợp |
-| `agy-wallpaper install [--no-startup] [--watch-themes]` | Build, cấu hình tự khởi động cùng hệ thống và khởi chạy daemon |
-| `agy-wallpaper uninstall` | Gỡ tác vụ tự khởi động, dừng daemon và khôi phục giao diện Antigravity gốc |
+| `agy-wallpaper install [--no-startup] [--watch-themes] [--in-place]` | Build & cài runtime sang `~/.gemini/antigravity/agy-wallpaper/`, đăng ký tự khởi động và chạy daemon |
+| `agy-wallpaper uninstall [--purge]` | Gỡ tự khởi động, dừng daemon, xóa binary/payload và khôi phục UI gốc (`--purge` xóa luôn cấu hình & media đã tải) |
 
 ---
 
 ## Cấu hình & biến môi trường
 
-Cấu hình người dùng được lưu tự động dạng JSON tại `wallpaper_config.json` (có thể sao lưu/khôi phục trực tiếp qua nút **Xuất JSON / Nhập JSON** trong Studio).
+Cấu hình người dùng và ảnh/video đã tải được lưu tại **`~/.gemini/antigravity/agy-wallpaper/`** (`wallpaper_config.json` & `themes/user_media/`, giữ nguyên khi cài đè cập nhật; có thể sao lưu/khôi phục qua **Xuất JSON / Nhập JSON** trong Studio).
 
 | Biến môi trường | Mặc định | Mô tả |
 | :--- | :--- | :--- |
-| `AGY_WP_CONFIG_PATH` | `<root>/wallpaper_config.json` | Ghi đè đường dẫn tệp cấu hình JSON |
+| `AGY_WP_INSTALL_DIR` | `~/.gemini/antigravity/agy-wallpaper` | Ghi đè thư mục cài đặt runtime của mod |
+| `AGY_WP_CONFIG_PATH` | `<install_dir>/wallpaper_config.json` | Ghi đè đường dẫn tệp cấu hình JSON |
 | `AGY_WP_MEDIA_PORT` | `47829` | Cổng HTTP loopback ưu tiên cho Media Server (tự chuyển cổng trống nếu bị chiếm) |
 | `ANTIGRAVITY_CDP_PORT_FILE` | *(tự dò)* | Đường dẫn tùy chỉnh tới `DevToolsActivePort` (có thể dùng `AGY_WP_PORT_FILE`) |
 

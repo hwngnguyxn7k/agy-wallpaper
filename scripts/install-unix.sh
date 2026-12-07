@@ -20,22 +20,22 @@ shift || true
 
 case "$cmd" in
     --foreground|foreground|run)
-        exec "$CLI_BIN" --root "$REPO_ROOT" daemon "$@"
+        exec "$CLI_BIN" daemon "$@"
         ;;
     stop)
-        exec "$CLI_BIN" --root "$REPO_ROOT" stop
+        exec "$CLI_BIN" stop
         ;;
     status)
-        exec "$CLI_BIN" --root "$REPO_ROOT" status
+        exec "$CLI_BIN" status
         ;;
     uninstall)
-        exec "$CLI_BIN" --root "$REPO_ROOT" uninstall
+        exec "$CLI_BIN" uninstall "$@"
         ;;
     install)
         exec "$CLI_BIN" --root "$REPO_ROOT" install "$@"
         ;;
     *)
-        echo "Usage: $0 [install|--foreground|stop|status|uninstall] [--no-startup] [--watch-themes]" >&2
+        echo "Usage: $0 [install|--foreground|stop|status|uninstall] [--no-startup] [--watch-themes] [--in-place] [--purge]" >&2
         exit 2
         ;;
 esac

@@ -42,8 +42,9 @@
 ```text
 Antigravity UI (Chromium/Electron)
   ▲  │
-  │  ├── Local CDP (DevToolsActivePort) ───▶ agy-wallpaper-daemon (Rust, ~1.2 MB RAM idle)
-  │  │     • Injects dist/wallpaper_payload.js (~81 KB) with automatic hot-reload
+  │  ├── Local CDP (DevToolsActivePort) ───▶ ~/.gemini/antigravity/agy-wallpaper/
+  │  │     • bin/agy-wallpaper-daemon (Rust, ~1.2 MB RAM idle)
+  │  │     • dist/wallpaper_payload.js (~83 KB) with automatic hot-reload
   │  │     • Persists config atomically to wallpaper_config.json via agyWpSaveConfig
   │  │
   │  └── Loopback HTTP 127.0.0.1:47829 ◀───┴── Media Server (std::net::TcpListener)
@@ -57,7 +58,8 @@ Antigravity UI (Chromium/Electron)
    - Auto-discovers `DevToolsActivePort`, attaches only to valid Antigravity UI pages (`https://127.0.0.1:*`, `workbench`, `launchpad`), and ignores local dev servers.
    - Watches `dist/wallpaper_payload.js` by `(modified, len)` for instant hot-reload; streams media in 64 KiB chunks with streaming MD5 deduplication and a `150 MB` upload cap.
 2. **Runtime UI Engine (`engine/core.js`) & Lazy Studio Modal (`engine/studio.js`):**
-   - `agy-wallpaper build` bundles `themes/themes.json` + `engine/core.js` into `dist/wallpaper_payload.js` (`~81 KB`) and emits `dist/studio.js` separately for on-demand loading.
+   - `agy-wallpaper build` bundles `themes/themes.json` + `engine/core.js` into `dist/wallpaper_payload.js` (`~83 KB`) and emits `dist/studio.js` separately for on-demand loading; if installed to `~/.gemini/antigravity/agy-wallpaper/`, `build` auto-syncs the payloads for instant hot-reload.
+   - `agy-wallpaper install` stages binaries, payloads, config, and media into **`~/.gemini/antigravity/agy-wallpaper/`**, keeping the source repository completely decoupled — you can move or delete the source repo after installing.
    - Outer chrome blur (sidebar, titlebar, dropdown menus) is **pre-baked (`14px`)** on an offscreen `<canvas>` and served via LRU-managed `blob:` URLs — zero live GPU blur passes.
 
 ---
@@ -81,7 +83,7 @@ Verified automatically by `cargo test --release` (21 unit + integration tests) a
 
 - **`0` live `backdrop-filter: blur()`** — prevents compositor stutter during long chat scrolling and streaming output.
 - **`0` `:has()` and `0` `:is()` selectors** in generated CSS — keeps style recalculation fast.
-- **Compact payload (`< 90 KB`, currently ~81 KB)** — builds in `~1 ms` and hot-reloads cleanly.
+- **Compact payload (`< 90 KB`, currently ~83 KB)** — builds in `~1–2 ms` and hot-reloads cleanly.
 - **Loopback write authentication:** `POST /upload` and `POST /delete_media` require a per-session 128-bit OS CSPRNG `X-Agy-Wp-Token` (constant-time verified) plus loopback/app `Origin` validation, along with strict path traversal protection (`..`, `%2e%2e`).
 - **Namespace isolation:** All DOM IDs, CSS variables, storage keys, CDP bindings, and auto-start tasks are scoped under `agy-wp-*`.
 
@@ -95,7 +97,7 @@ Measured directly on Windows against a live Antigravity window (`agy-wallpaper s
 | :--- | :--- | :--- | :--- | :--- |
 | **Daemon Working Set RAM** | `63.06 MB` | `1.62 – 1.64 MB` | **`1.17 – 1.18 MB`** *(idle)* · `2.48 MB` *(streaming)* | **~28%** lower vs upstream (**~54×** vs legacy) |
 | **Daemon Private Memory** | `86.42 MB` | `0.95 – 1.34 MB` *(MSVC)* | **`2.10 MB`** *(cold start, MinGW GNU)* | **~41×** lower vs legacy |
-| **Payload size (`dist/*.js`)** | `1,744.2 KB` | `278.6 KB` | **`81.2 KB`** (`83,137 B`) + `38.1 KB` Studio *(lazy)* | **3.4×** smaller than upstream (**21.5×** vs legacy) |
+| **Payload size (`dist/*.js`)** | `1,744.2 KB` | `278.6 KB` | **`83.7 KB`** + `38.1 KB` Studio *(lazy)* | **3.3×** smaller than upstream (**20.8×** vs legacy) |
 | **Payload build time** | Python + Pillow | `1 ms` | **`1 ms`** | Instant |
 | **Active `<style>` (`styleBytes`)** | `53,020 bytes` | `22,610 bytes` | **`19,875 bytes`** *(+ `319 B` metrics)* | **62.5%** smaller vs legacy |
 | **Runtime `applyConfig()` latency** | — | — | **`0.40 ms`** (`4` injected DOM nodes) | Sub-millisecond |
@@ -114,30 +116,35 @@ Measured directly on Windows against a live Antigravity window (`agy-wallpaper s
 
 ## Quick Start
 
+### One-Shot Install via AI Agent (Antigravity / Claude / Codex)
+Paste this repo link into your coding agent with:
+
+> *"Clone `https://github.com/hwngnguyxn7k/agy-wallpaper`, build release binaries with Cargo, run `scripts/install-win.ps1` (or `scripts/install-unix.sh install` on macOS/Linux), and verify with `agy-wallpaper verify`."*
+
+Once installed, the standalone runtime lives in **`~/.gemini/antigravity/agy-wallpaper/`** — you can safely move or delete the cloned source folder afterward.
+
 ### Windows (PowerShell)
 ```powershell
 git clone https://github.com/hwngnguyxn7k/agy-wallpaper.git
 cd agy-wallpaper
 
-# 1. Build release binaries (agy-wallpaper.exe & agy-wallpaper-daemon.exe)
-cargo build --release
-
-# 2. Build JS payloads (dist/wallpaper_payload.js + dist/studio.js)
-.\target\release\agy-wallpaper.exe build
-
-# 3. Register auto-start (Task Scheduler: AgyWallpaperDaemon) and launch daemon
+# 1. Build release binaries & install runtime to %USERPROFILE%\.gemini\antigravity\agy-wallpaper\
 .\scripts\install-win.ps1
+
+# 2. Verify status & live CDP injection
+.\target\release\agy-wallpaper.exe status
+.\target\release\agy-wallpaper.exe verify
 ```
 
-> You can also run **`.\agy-wallpaper.bat`** for an interactive menu (install, status, logs, uninstall).
+> You can also run **`.\agy-wallpaper.bat`** for an interactive menu. Running in an elevated (**Administrator**) PowerShell registers the `AgyWallpaperDaemon` Windows Scheduled Task; non-admin installs automatically fall back to a Startup shortcut.
 
 ### macOS / Linux
 ```bash
 git clone https://github.com/hwngnguyxn7k/agy-wallpaper.git
 cd agy-wallpaper
 
-cargo build --release
 ./scripts/install-unix.sh install
+./target/release/agy-wallpaper verify
 ```
 
 ---
@@ -164,18 +171,19 @@ cargo build --release
 | `agy-wallpaper status` | Show daemon PID, RAM working set, payload status, and CDP port |
 | `agy-wallpaper verify` | Live CDP check (`wallpaperActive`, `0` live blur, `0` `:has()`, Studio trigger) |
 | `agy-wallpaper themes` | List built-in pure-CSS presets |
-| `agy-wallpaper install [--no-startup] [--watch-themes]` | Build, register system auto-start, and start daemon |
-| `agy-wallpaper uninstall` | Remove auto-start, stop daemon, and restore native Antigravity UI |
+| `agy-wallpaper install [--no-startup] [--watch-themes] [--in-place]` | Build & install runtime into `~/.gemini/antigravity/agy-wallpaper/`, register auto-start, and start daemon |
+| `agy-wallpaper uninstall [--purge]` | Remove auto-start, stop daemon, delete installed binaries/payloads, and restore native UI (`--purge` also deletes config & media) |
 
 ---
 
 ## Configuration & Environment Variables
 
-User settings persist automatically to `wallpaper_config.json` (also exportable/importable via **Export JSON / Import JSON** in Studio).
+User settings and uploaded media live in **`~/.gemini/antigravity/agy-wallpaper/`** (`wallpaper_config.json` & `themes/user_media/`, preserved across upgrades; also exportable/importable via **Export JSON / Import JSON** in Studio).
 
 | Variable | Default | Description |
 | :--- | :--- | :--- |
-| `AGY_WP_CONFIG_PATH` | `<root>/wallpaper_config.json` | Override JSON config file path |
+| `AGY_WP_INSTALL_DIR` | `~/.gemini/antigravity/agy-wallpaper` | Override installed runtime directory |
+| `AGY_WP_CONFIG_PATH` | `<install_dir>/wallpaper_config.json` | Override JSON config file path |
 | `AGY_WP_MEDIA_PORT` | `47829` | Preferred loopback HTTP media port (falls back to an ephemeral port if busy) |
 | `ANTIGRAVITY_CDP_PORT_FILE` | *(auto-detected)* | Override `DevToolsActivePort` path (alias: `AGY_WP_PORT_FILE`) |
 

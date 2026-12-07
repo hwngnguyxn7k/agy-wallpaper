@@ -1,6 +1,7 @@
 param(
     [switch]$NoStartup,
-    [switch]$WatchThemes
+    [switch]$WatchThemes,
+    [switch]$InPlace
 )
 
 $ErrorActionPreference = 'Stop'
@@ -30,6 +31,7 @@ if (-not (Test-Path $CliExe) -or -not (Test-Path $DaemonExe)) {
 $ArgsList = @('--root', $RepoRoot, 'install')
 if ($NoStartup) { $ArgsList += '--no-startup' }
 if ($WatchThemes) { $ArgsList += '--watch-themes' }
+if ($InPlace) { $ArgsList += '--in-place' }
 
 & $CliExe @ArgsList
 exit $LASTEXITCODE

@@ -13,7 +13,7 @@ if not "%~1"=="" (
         popd >nul 2>&1
         exit /b 1
     )
-    "%CLI_EXE%" --root "%REPO_ROOT%" %*
+    "%CLI_EXE%" %*
     set "EXIT_CODE=%errorlevel%"
     popd >nul 2>&1
     exit /b %EXIT_CODE%
@@ -31,7 +31,7 @@ cls
 echo ============================================================================
 echo   agy-wallpaper — Live/Static Wallpaper ^& Pre-baked Glass for Antigravity
 echo ============================================================================
-echo   [1] Cai dat ^& chay ngam tu dong (install - Task Scheduler + Daemon)
+echo   [1] Cai dat vao ~/.gemini/antigravity/agy-wallpaper ^& chay ngam (install)
 echo   [2] Bien dich lai payload Lazy HTTP (build)
 echo   [3] Kiem tra trang thai daemon ^& RAM thuc te (status)
 echo   [4] Kiem tra live CDP tren Antigravity (verify)
@@ -72,13 +72,13 @@ pause
 goto menu
 
 :do_status
-"%CLI_EXE%" --root "%REPO_ROOT%" status
+"%CLI_EXE%" status
 echo.
 pause
 goto menu
 
 :do_verify
-"%CLI_EXE%" --root "%REPO_ROOT%" verify
+"%CLI_EXE%" verify
 echo.
 pause
 goto menu
@@ -96,13 +96,13 @@ pause
 goto menu
 
 :do_stop
-"%CLI_EXE%" --root "%REPO_ROOT%" stop
+"%CLI_EXE%" stop
 echo.
 pause
 goto menu
 
 :do_uninstall
-"%CLI_EXE%" --root "%REPO_ROOT%" uninstall
+"%CLI_EXE%" uninstall
 echo.
 pause
 goto menu
@@ -114,6 +114,7 @@ if errorlevel 1 (
     pause
     goto menu
 )
+"%CLI_EXE%" stop >nul 2>&1
 "%CLI_EXE%" --root "%REPO_ROOT%" stop >nul 2>&1
 powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "Stop-ScheduledTask -TaskName 'AgyWallpaperDaemon' -ErrorAction SilentlyContinue" >nul 2>&1
 timeout /t 1 /nobreak >nul
