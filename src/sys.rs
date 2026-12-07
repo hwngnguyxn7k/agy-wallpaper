@@ -224,6 +224,328 @@ pub fn spawn_detached(exe: &Path, args: &[&str], workdir: &Path) -> Result<u32> 
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ScreenRect {
+    pub left: i32,
+    pub top: i32,
+    pub right: i32,
+    pub bottom: i32,
+}
+
+impl ScreenRect {
+    pub fn width(self) -> i64 {
+        (self.right as i64 - self.left as i64).max(0)
+    }
+
+    pub fn height(self) -> i64 {
+        (self.bottom as i64 - self.top as i64).max(0)
+    }
+
+    pub fn area(self) -> i64 {
+        self.width() * self.height()
+    }
+
+    pub fn intersect(self, other: Self) -> Option<Self> {
+        let left = self.left.max(other.left);
+        let top = self.top.max(other.top);
+        let right = self.right.min(other.right);
+        let bottom = self.bottom.min(other.bottom);
+        (right > left && bottom > top).then_some(Self {
+            left,
+            top,
+            right,
+            bottom,
+        })
+    }
+}
+
+/// Subtracts `cover` from `base`, pushing up to 4 non-overlapping remaining rectangles into `out`.
+pub fn subtract_rect(base: ScreenRect, cover: ScreenRect, out: &mut Vec<ScreenRect>) {
+    let Some(inter) = base.intersect(cover) else {
+        out.push(base);
+        return;
+    };
+    if inter.top > base.top {
+        out.push(ScreenRect {
+            left: base.left,
+            top: base.top,
+            right: base.right,
+            bottom: inter.top,
+        });
+    }
+    if inter.bottom < base.bottom {
+        out.push(ScreenRect {
+            left: base.left,
+            top: inter.bottom,
+            right: base.right,
+            bottom: base.bottom,
+        });
+    }
+    if inter.left > base.left {
+        out.push(ScreenRect {
+            left: base.left,
+            top: inter.top,
+            right: inter.left,
+            bottom: inter.bottom,
+        });
+    }
+    if inter.right < base.right {
+        out.push(ScreenRect {
+            left: inter.right,
+            top: inter.top,
+            right: base.right,
+            bottom: inter.bottom,
+        });
+    }
+}
+
+/// Returns true if `covers` occlude >= 98% of `target`.
+pub fn is_rect_occluded(target: ScreenRect, covers: &[ScreenRect]) -> bool {
+    let total_area = target.area();
+    if total_area <= 0 {
+        return true;
+    }
+    let threshold = total_area / 50; // 2% visible threshold
+    let mut visible = vec![target];
+    let mut next = Vec::with_capacity(16);
+
+    for &cover in covers {
+        if cover.intersect(target).is_none() {
+            continue;
+        }
+        next.clear();
+        for rect in &visible {
+            subtract_rect(*rect, cover, &mut next);
+        }
+        std::mem::swap(&mut visible, &mut next);
+        if visible.is_empty() {
+            return true;
+        }
+        let rem_area: i64 = visible.iter().map(|r| r.area()).sum();
+        if rem_area <= threshold {
+            return true;
+        }
+        if visible.len() > 64 {
+            // Heavily fragmented by many small overlapping windows -> still visibly exposed.
+            return false;
+        }
+    }
+    let rem_area: i64 = visible.iter().map(|r| r.area()).sum();
+    rem_area <= threshold
+}
+
+/// Returns `true` when ALL Antigravity windows are hidden from view (minimized, cloaked on another
+/// virtual desktop, or >= 98% covered by opaque windows above them in Z-order).
+/// Returns `false` if any Antigravity window is visible on screen (even when unfocused, e.g. clicking Taskbar).
+#[cfg(windows)]
+pub fn is_antigravity_occluded() -> bool {
+    use std::collections::HashMap;
+    use std::mem::{size_of, zeroed};
+    use windows_sys::Win32::Foundation::{BOOL, CloseHandle, HWND, LPARAM, RECT};
+    use windows_sys::Win32::Graphics::Dwm::{
+        DwmGetWindowAttribute, DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS,
+    };
+    use windows_sys::Win32::Graphics::Gdi::{
+        GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+    };
+    use windows_sys::Win32::System::Threading::{
+        OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        EnumWindows, GetForegroundWindow, GetLayeredWindowAttributes, GetWindow,
+        GetWindowLongPtrW, GetWindowRect, GetWindowTextLengthW, GetWindowThreadProcessId,
+        IsIconic, IsWindowVisible, GWL_EXSTYLE, GW_HWNDPREV, LWA_ALPHA, WS_EX_LAYERED,
+        WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
+    };
+
+    unsafe fn is_cloaked(hwnd: HWND) -> bool {
+        let mut cloaked: u32 = 0;
+        let hr = DwmGetWindowAttribute(
+            hwnd,
+            DWMWA_CLOAKED as u32,
+            (&mut cloaked as *mut u32).cast(),
+            size_of::<u32>() as u32,
+        );
+        hr == 0 && cloaked != 0
+    }
+
+    unsafe fn frame_rect(hwnd: HWND) -> Option<ScreenRect> {
+        let mut r: RECT = zeroed();
+        let hr = DwmGetWindowAttribute(
+            hwnd,
+            DWMWA_EXTENDED_FRAME_BOUNDS as u32,
+            (&mut r as *mut RECT).cast(),
+            size_of::<RECT>() as u32,
+        );
+        if hr != 0 && GetWindowRect(hwnd, &mut r) == 0 {
+            return None;
+        }
+        let sr = ScreenRect {
+            left: r.left,
+            top: r.top,
+            right: r.right,
+            bottom: r.bottom,
+        };
+        (sr.area() > 0).then_some(sr)
+    }
+
+    unsafe fn is_antigravity_pid_uncached(pid: u32) -> bool {
+        let mut matched = false;
+        let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if !handle.is_null() {
+            let mut buf = [0u16; 260];
+            let mut len = buf.len() as u32;
+            if QueryFullProcessImageNameW(handle, 0, buf.as_mut_ptr(), &mut len) != 0 && len > 0 {
+                let path = String::from_utf16_lossy(&buf[..len as usize]);
+                let fname = path.rsplit(['\\', '/']).next().unwrap_or("");
+                matched = fname.eq_ignore_ascii_case("antigravity.exe");
+            }
+            CloseHandle(handle);
+        }
+        matched
+    }
+
+    unsafe fn is_antigravity_pid(pid: u32, cache: &mut HashMap<u32, bool>) -> bool {
+        if let Some(&cached) = cache.get(&pid) {
+            return cached;
+        }
+        let matched = is_antigravity_pid_uncached(pid);
+        cache.insert(pid, matched);
+        matched
+    }
+
+    struct EnumCtx {
+        pid_cache: HashMap<u32, bool>,
+        agy_windows: Vec<HWND>,
+    }
+
+    unsafe extern "system" fn enum_proc(hwnd: HWND, lparam: LPARAM) -> BOOL {
+        let ctx = &mut *(lparam as *mut EnumCtx);
+        if IsWindowVisible(hwnd) == 0 {
+            return 1;
+        }
+        let ex_style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32;
+        if (ex_style & WS_EX_TOOLWINDOW) != 0 {
+            return 1;
+        }
+        if GetWindowTextLengthW(hwnd) <= 0 {
+            return 1;
+        }
+        let mut pid: u32 = 0;
+        GetWindowThreadProcessId(hwnd, &mut pid);
+        if pid != 0 && is_antigravity_pid(pid, &mut ctx.pid_cache) {
+            ctx.agy_windows.push(hwnd);
+        }
+        1
+    }
+
+    unsafe {
+        use std::sync::atomic::AtomicU32;
+        static LAST_AGY_PID: AtomicU32 = AtomicU32::new(0);
+
+        // Zero-allocation fast-path: if Antigravity is the foreground window, skip EnumWindows completely.
+        let fg = GetForegroundWindow();
+        if !fg.is_null() && IsWindowVisible(fg) != 0 && IsIconic(fg) == 0 && !is_cloaked(fg) {
+            let mut fg_pid: u32 = 0;
+            GetWindowThreadProcessId(fg, &mut fg_pid);
+            if fg_pid != 0 {
+                let cached_pid = LAST_AGY_PID.load(Ordering::Relaxed);
+                if fg_pid == cached_pid || is_antigravity_pid_uncached(fg_pid) {
+                    if fg_pid != cached_pid {
+                        LAST_AGY_PID.store(fg_pid, Ordering::Relaxed);
+                    }
+                    return false;
+                }
+            }
+        }
+
+        let mut ctx = EnumCtx {
+            pid_cache: HashMap::with_capacity(32),
+            agy_windows: Vec::with_capacity(4),
+        };
+        EnumWindows(Some(enum_proc), (&mut ctx as *mut EnumCtx) as LPARAM);
+        if ctx.agy_windows.is_empty() {
+            return false;
+        }
+
+        for &hwnd in &ctx.agy_windows {
+            if IsIconic(hwnd) != 0 || is_cloaked(hwnd) {
+                continue;
+            }
+            if fg == hwnd {
+                return false;
+            }
+            let Some(mut target_rect) = frame_rect(hwnd) else {
+                continue;
+            };
+            // Ignore tiny hidden helper windows owned by Electron
+            if target_rect.width() < 200 || target_rect.height() < 150 {
+                continue;
+            }
+            // Clamp to the monitor bounds so off-screen borders of maximized windows never count as visible
+            let hmon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+            if !hmon.is_null() {
+                let mut mi: MONITORINFO = zeroed();
+                mi.cbSize = size_of::<MONITORINFO>() as u32;
+                if GetMonitorInfoW(hmon, &mut mi) != 0 {
+                    let mon_rect = ScreenRect {
+                        left: mi.rcMonitor.left,
+                        top: mi.rcMonitor.top,
+                        right: mi.rcMonitor.right,
+                        bottom: mi.rcMonitor.bottom,
+                    };
+                    if let Some(clamped) = target_rect.intersect(mon_rect) {
+                        target_rect = clamped;
+                    }
+                }
+            }
+
+            let mut covers: Vec<ScreenRect> = Vec::with_capacity(16);
+            let mut cur = GetWindow(hwnd, GW_HWNDPREV);
+            let mut guard = 0usize;
+            while !cur.is_null() && guard < 256 {
+                guard += 1;
+                if IsWindowVisible(cur) != 0 && IsIconic(cur) == 0 && !is_cloaked(cur) {
+                    let ex = GetWindowLongPtrW(cur, GWL_EXSTYLE) as u32;
+                    let transparent = (ex & WS_EX_TRANSPARENT) != 0;
+                    let tool = (ex & WS_EX_TOOLWINDOW) != 0;
+                    let mut translucent = false;
+                    if (ex & WS_EX_LAYERED) != 0 {
+                        let mut alpha: u8 = 255;
+                        let mut flags: u32 = 0;
+                        if GetLayeredWindowAttributes(cur, std::ptr::null_mut(), &mut alpha, &mut flags)
+                            != 0
+                            && (flags & LWA_ALPHA) != 0
+                            && alpha < 245
+                        {
+                            translucent = true;
+                        }
+                    }
+                    if !transparent && !tool && !translucent {
+                        if let Some(cr) = frame_rect(cur) {
+                            if cr.intersect(target_rect).is_some() {
+                                covers.push(cr);
+                            }
+                        }
+                    }
+                }
+                cur = GetWindow(cur, GW_HWNDPREV);
+            }
+
+            if !is_rect_occluded(target_rect, &covers) {
+                return false;
+            }
+        }
+
+        true
+    }
+}
+
+#[cfg(not(windows))]
+pub fn is_antigravity_occluded() -> bool {
+    false
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -236,5 +558,44 @@ mod tests {
         let mem = process_memory_stats(pid).expect("memory stats for current process");
         assert!(mem.working_set_kb > 0);
         trim_working_set();
+    }
+
+    #[test]
+    fn rect_occlusion_handles_taskbar_split_screen_and_full_cover() {
+        let agy = ScreenRect {
+            left: 0,
+            top: 0,
+            right: 1920,
+            bottom: 1080,
+        };
+        // Clicking taskbar only covers bottom 48px -> still visible
+        let taskbar = ScreenRect {
+            left: 0,
+            top: 1032,
+            right: 1920,
+            bottom: 1080,
+        };
+        assert!(!is_rect_occluded(agy, &[taskbar]));
+
+        // Half-screen app covering left half -> still visible
+        let left_half = ScreenRect {
+            left: 0,
+            top: 0,
+            right: 960,
+            bottom: 1080,
+        };
+        assert!(!is_rect_occluded(agy, &[left_half]));
+
+        // Two side-by-side windows covering 100% -> occluded
+        let right_half = ScreenRect {
+            left: 960,
+            top: 0,
+            right: 1920,
+            bottom: 1080,
+        };
+        assert!(is_rect_occluded(agy, &[left_half, right_half]));
+
+        // Fullscreen window covering Antigravity -> occluded
+        assert!(is_rect_occluded(agy, &[agy]));
     }
 }

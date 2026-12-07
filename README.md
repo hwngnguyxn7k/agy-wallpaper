@@ -68,7 +68,7 @@ Antigravity UI (Chromium/Electron)
 
 | Nhóm | Chi tiết |
 | :--- | :--- |
-| **Hình nền Ảnh & Video động** | Hỗ trợ `JPG`, `PNG`, `WebP`, `AVIF`, `GIF` và `MP4`, `WebM`, `MOV` (tối đa `150 MB`). Video phát đúng FPS gốc bằng bộ giải mã phần cứng qua `HTTP Range 206`, tự tạm dừng khi ẩn cửa sổ để tiết kiệm GPU/pin. |
+| **Hình nền Ảnh & Video động** | Hỗ trợ `JPG`, `PNG`, `WebP`, `AVIF`, `GIF` và `MP4`, `WebM`, `MOV` (tối đa `150 MB`). Video phát đúng FPS gốc bằng bộ giải mã phần cứng qua `HTTP Range 206`, tự tạm dừng thông minh khi cửa sổ bị thu nhỏ, chuyển Virtual Desktop hoặc bị ứng dụng khác che kín hoàn toàn *(vẫn phát bình thường khi click Taskbar / chia đôi màn hình)*. |
 | **Phủ kín khung Chat + Ambient Blur** | Nền phủ kín liền mạch (`object-fit: cover`) bên trong khung chat; vùng giao diện bên ngoài (sidebar, thanh tiêu đề, hộp menu thả xuống) tự động lấy lớp nền mờ môi trường pre-baked (`14px`) khớp tông màu nền. |
 | **Thư viện Ảnh & Video hợp nhất** | Tải tệp bằng file picker hoặc kéo-thả thẳng vào bất kỳ vị trí nào trong Studio (tự nén ảnh lớn về WebP `≤ 2560px`). Ảnh và video hiển thị chung một lưới duy nhất, chuyển đổi 1 click và xóa trực tiếp từng mục khỏi ổ cứng. |
 | **Chủ đề & Đồng bộ màu tự động** | 4 preset thuần CSS tối/sáng (`Midnight Obsidian`, `Aurora Violet`, `Warm Amber`, `Daylight Crystal`) thống nhất bảng màu kính, bong bóng chat và khung nhập liệu — đi kèm chế độ **Đồng bộ màu theo nền** tự trích xuất bảng màu từ ảnh/video đang phát. |
@@ -79,12 +79,12 @@ Antigravity UI (Chromium/Electron)
 
 ## Đảm bảo hiệu năng & bảo mật
 
-Các ràng buộc kỹ thuật được kiểm tra tự động bằng bộ `cargo test --release` (23 test) và lệnh `agy-wallpaper verify`:
+Các ràng buộc kỹ thuật được kiểm tra tự động bằng bộ `cargo test --release` (24 test) và lệnh `agy-wallpaper verify`:
 
 - **`0` live `backdrop-filter: blur()`** — tránh nghẽn GPU compositor khi cuộn hội thoại dài hoặc AI đang stream.
 - **`0` `:has()` và `0` `:is()`** trong CSS sinh ra — giữ tốc độ tính toán style ổn định.
-- **Kích thước payload gọn (`< 90 KB`, hiện `86.4 KB` + `36.3 KB` Studio nạp lười)** — khởi động và hot-reload gần như tức thì (`1 ms` build).
-- **Không layout thrashing & bỏ qua CSS reparse thừa:** `applyConfig()` nén gọn CSS và so sánh cache trước khi cập nhật `<style>`, các thao tác DOM trong `MutationObserver` tách pha đọc/ghi và có fast-path O(1).
+- **Kích thước payload gọn (`< 90 KB`, hiện `86.6 KB` + `36.3 KB` Studio nạp lười)** — khởi động và hot-reload gần như tức thì (`1 ms` build).
+- **Tối ưu GPU & DOM runtime:** Cô lập vùng nền bằng `contain: strict`, tự dừng giải mã video khi cửa sổ bị che khuất thật trên Windows (`Win32 Z-order Occlusion`), `applyConfig()` nén gọn CSS & cache diff, tách pha đọc/ghi DOM để triệt tiêu layout thrashing.
 - **Bảo mật HTTP cục bộ:** mọi endpoint ghi (`POST /upload`, `POST /delete_media`) bắt buộc có header `X-Agy-Wp-Token` sinh từ OS CSPRNG (`128-bit`, so sánh constant-time) kèm kiểm tra `Origin` loopback/app; chặn path traversal (`..`, URL-encoded `%2e%2e`).
 - **Cách ly namespace:** toàn bộ DOM, CSS, storage, CDP binding và Scheduled Task dùng tiền tố riêng `agy-wp-*`.
 
@@ -99,9 +99,9 @@ Số liệu `agy-wallpaper` đo trực tiếp trên Windows với cửa sổ Ant
 | **Working Set RAM daemon** | `63.06 MB` | `1.62 – 1.64 MB` | **`0.89 – 1.21 MB`** *(idle / đang stream 1080p)* | Thấp hơn **26–45%** bản Rust gốc (**~52–70×** bản cũ) |
 | **Private Memory daemon** | `86.42 MB` | `0.95 – 1.34 MB` *(MSVC)* | **`2.62 MB`** *(MinGW GNU)* | Giảm **~33×** so với bản cũ |
 | **CPU daemon thực tế** | — | — | **`0.000%`** *(mẫu 2.1s, poll thích ứng 3s)* | Gần như bằng 0 |
-| **Kích thước payload (`dist/*.js`)** | `1,744.2 KB` | `278.6 KB` | **`86.4 KB`** + **`36.3 KB`** Studio *(lazy)* | Nhỏ hơn **3.2×** bản Rust gốc (**20.2×** bản cũ) |
+| **Kích thước payload (`dist/*.js`)** | `1,744.2 KB` | `278.6 KB` | **`86.6 KB`** + **`36.3 KB`** Studio *(lazy)* | Nhỏ hơn **3.2×** bản Rust gốc (**20.1×** bản cũ) |
 | **Thời gian build payload** | Python + Pillow | `1 ms` | **`1 ms`** | Tức thì |
-| **`<style>` active (`styleBytes`)** | `53,020 bytes` | `22,610 bytes` | **`21,454 bytes`** *(compact + diff cache, + `319 B` metrics)* | Giảm **59.5%** so với bản cũ |
+| **`<style>` active (`styleBytes`)** | `53,020 bytes` | `22,610 bytes` | **`21,424 bytes`** *(compact + diff cache, + `319 B` metrics)* | Giảm **59.6%** so với bản cũ |
 | **Độ trễ `applyConfig()` runtime** | — | — | **`0.22 ms`** *(TB 20 lần · `4` DOM node gốc)* | Siêu mượt dưới 0.3 ms |
 | **Asset nặng đóng gói sẵn trong repo** | `~25 MB` | `~25 MB` | **`0 B`** | Loại bỏ **100%** tệp mẫu dư |
 | **CSS `:has()` / `:is()` toàn cục** | `7` rules | `0` | **`0`** | Loại bỏ **100%** |

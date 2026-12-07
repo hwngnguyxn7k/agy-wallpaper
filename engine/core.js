@@ -845,6 +845,24 @@
     }
   }
 
+  function shouldPlayVideo() {
+    return !document.hidden && !window.__AGY_WP_OCCLUDED__;
+  }
+
+  function syncVideoPlaybackState(vidOverride) {
+    const vid = vidOverride || document.getElementById('agy-wp-video');
+    if (!vid || !vid.getAttribute('data-src')) return;
+    const cur = getState();
+    if (!cur.modEnabled || cur.wpMode !== 'video') return;
+    if (shouldPlayVideo()) {
+      delete vid.dataset.agyWpPausedByIdle;
+      if (vid.paused) vid.play().catch(() => {});
+    } else {
+      vid.dataset.agyWpPausedByIdle = '1';
+      if (!vid.paused) vid.pause();
+    }
+  }
+
   function releaseVideoDecoder(videoEl) {
     if (!videoEl) return;
     videoEl.pause();
@@ -878,9 +896,9 @@
     if (!layer) {
       layer = document.createElement('agy-wp-bg');
       layer.id = 'agy-wp-bg';
-      layer.style.cssText = 'display:block;position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;overflow:hidden;background:transparent;';
+      layer.style.cssText = 'display:block;position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;overflow:hidden;contain:strict;background:transparent;';
       layer.innerHTML = `
-        <video id="agy-wp-video" autoplay muted loop playsinline style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center center;display:none;opacity:0;transition:opacity 0.28s ease;"></video>
+        <video id="agy-wp-video" muted loop playsinline preload="auto" disablepictureinpicture disableremoteplayback style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center center;display:none;opacity:0;transition:opacity 0.28s ease;"></video>
         <img id="agy-wp-img" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center center;display:none;opacity:0;transition:opacity 0.25s ease;" />
         <div id="agy-wp-scrim" style="position:absolute;inset:0;pointer-events:none;z-index:2;transition:background-color 0.2s ease, opacity 0.25s ease;"></div>
       `;
@@ -888,6 +906,7 @@
     }
 
     layer.classList.remove('agy-wp-hidden');
+    layer.style.contain = 'strict';
     const videoEl = document.getElementById('agy-wp-video');
     const imgEl = document.getElementById('agy-wp-img');
     const scrimEl = document.getElementById('agy-wp-scrim');
@@ -903,6 +922,9 @@
         imgEl.style.opacity = '0';
       }
       if (!videoEl) return;
+      videoEl.removeAttribute('autoplay');
+      videoEl.disablePictureInPicture = true;
+      videoEl.disableRemotePlayback = true;
       videoEl.style.left = '0';
       videoEl.style.transform = 'none';
       videoEl.style.width = '100%';
@@ -956,22 +978,10 @@
         videoEl.onerror = () => { videoEl.style.opacity = '0'; };
         videoEl.src = wpVideoUrl;
         videoEl.load();
-        if (!document.hidden) {
-          delete videoEl.dataset.agyWpPausedByHidden;
-          videoEl.play().catch(() => {});
-        } else {
-          videoEl.dataset.agyWpPausedByHidden = '1';
-        }
+        syncVideoPlaybackState(videoEl);
       } else {
         if (videoEl.readyState >= 2) bakeVideoAmbient(deferMs);
-        if (videoEl.paused) {
-          if (!document.hidden) {
-            delete videoEl.dataset.agyWpPausedByHidden;
-            videoEl.play().catch(() => {});
-          } else {
-            videoEl.dataset.agyWpPausedByHidden = '1';
-          }
-        }
+        syncVideoPlaybackState(videoEl);
       }
       return;
     }
@@ -1215,6 +1225,7 @@
         z-index: 0 !important;
         pointer-events: none !important;
         overflow: hidden !important;
+        contain: strict !important;
         margin: 0 !important;
         padding: 0 !important;
       }
@@ -1232,9 +1243,6 @@
         background-position: center center !important;
         background-repeat: no-repeat !important;
         image-rendering: auto !important;
-      }
-      .agy-shell .overflow-y-auto {
-        will-change: scroll-position;
       }
       .agy-sheet${ptGuard},
       .agy-inset-shell${ptGuard},
@@ -1841,6 +1849,10 @@
   window.__agyWpApplyConfig = applyConfig;
   window.__agyWpCleanup = cleanupWallpaper;
   window.__agyWpOpenStudio = openStudioModal;
+  window.__agyWpSetOccluded = (occluded) => {
+    window.__AGY_WP_OCCLUDED__ = Boolean(occluded);
+    syncVideoPlaybackState();
+  };
 
   function findTitlebarAnchor() {
     const moreBtns = document.querySelectorAll('[data-testid="titlebar-more-actions"]');
@@ -2194,24 +2206,14 @@
   window.__AGY_WP_AC__ = new AbortController();
   const sig = window.__AGY_WP_AC__.signal;
   window.addEventListener('storage', invalidateStateCache, { signal: sig });
-  window.addEventListener('focus', () => syncTitleBarOverlay(), { signal: sig });
-  document.addEventListener('visibilitychange', () => {
-    const vid = document.getElementById('agy-wp-video');
-    if (document.hidden) {
-      if (vid && !vid.paused) {
-        vid.dataset.agyWpPausedByHidden = '1';
-        vid.pause();
-      }
-      return;
-    }
+  window.addEventListener('focus', () => {
+    window.__AGY_WP_OCCLUDED__ = false;
     syncTitleBarOverlay();
-    if (vid && vid.dataset.agyWpPausedByHidden === '1') {
-      delete vid.dataset.agyWpPausedByHidden;
-      const cur = getState();
-      if (cur.wpEnabled && cur.wpMode === 'video' && vid.getAttribute('data-src')) {
-        vid.play().catch(() => {});
-      }
-    }
+    syncVideoPlaybackState();
+  }, { signal: sig });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) syncTitleBarOverlay();
+    syncVideoPlaybackState();
   }, { signal: sig });
 
   document.querySelectorAll('[data-agy-wp-scroll-bound]').forEach((el) => delete el.dataset.agyWpScrollBound);
