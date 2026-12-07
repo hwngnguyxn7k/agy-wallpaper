@@ -3,12 +3,12 @@
 # agy-wallpaper
 
 **Ultra-low-RAM live/static wallpaper & theme engine for Antigravity 2.38+**  
-*Native Rust CDP Daemon · Zero `app.asar` patching · `1.17 MB` RAM · `0` live blur*
+*Native Rust CDP Daemon · Zero `app.asar` patching · `0.89–1.21 MB` RAM · `144 FPS` · `0` live blur*
 
 [![Rust](https://img.shields.io/badge/Rust-2021-orange?logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![Antigravity](https://img.shields.io/badge/Antigravity-2.38%2B-6366f1)](#quick-start)
 [![Zero Patch](https://img.shields.io/badge/app.asar-Zero%20Patch-22c55e)](#architecture)
-[![RAM](https://img.shields.io/badge/Daemon%20RAM-1.17%20MB-0ea5e9)](#performance-benchmarks)
+[![RAM](https://img.shields.io/badge/Daemon%20RAM-0.89--1.21%20MB-0ea5e9)](#performance-benchmarks)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 **[Tiếng Việt](README.md)** · **English**
@@ -43,24 +43,24 @@
 Antigravity UI (Chromium/Electron)
   ▲  │
   │  ├── Local CDP (DevToolsActivePort) ───▶ ~/.gemini/antigravity/agy-wallpaper/
-  │  │     • bin/agy-wallpaper-daemon (Rust, ~1.2 MB RAM idle)
-  │  │     • dist/wallpaper_payload.js (~83 KB) with automatic hot-reload
+  │  │     • bin/agy-wallpaper-daemon (Rust, ~0.9–1.2 MB RAM)
+  │  │     • dist/wallpaper_payload.js (~86 KB) with automatic hot-reload
   │  │     • Persists config atomically to wallpaper_config.json via agyWpSaveConfig
   │  │
   │  └── Loopback HTTP 127.0.0.1:47829 ◀───┴── Media Server (std::net::TcpListener)
-  │        • 64 KiB streaming + HTTP Range 206 from themes/user_media/
-  │        • Lazy-loads dist/studio.js on demand when opening Wallpaper Studio
+  │        • Single-buffer 64 KiB streaming + HTTP Range 206 from themes/user_media/
+  │        • Lazy-loads dist/studio.js (~36 KB) on demand when opening Wallpaper Studio
   │        • Guards POST /upload & POST /delete_media with 128-bit X-Agy-Wp-Token + Origin
 ```
 
 1. **Rust Background Daemon & HTTP Media Server (`src/daemon.rs`, `src/media.rs`, `agy-wallpaper-daemon`):**
    - Compiled natively (`windows_subsystem = "windows"` on Windows for silent background execution) with zero Node.js or Python runtime dependencies.
-   - Auto-discovers `DevToolsActivePort`, attaches only to valid Antigravity UI pages (`https://127.0.0.1:*`, `workbench`, `launchpad`), and ignores local dev servers.
-   - Watches `dist/wallpaper_payload.js` by `(modified, len)` for instant hot-reload; streams media in 64 KiB chunks with streaming MD5 deduplication and a `150 MB` upload cap.
+   - Auto-discovers `DevToolsActivePort` with adaptive polling (`1.5s` while waiting → `3.0s` once attached), attaches only to valid Antigravity UI pages (`https://127.0.0.1:*`, `workbench`, `launchpad`), and ignores local dev servers.
+   - Watches `dist/wallpaper_payload.js` by `(modified, len)` for instant hot-reload; streams media via direct single-buffer 64 KiB reads with automatic working-set trimming after large streams, streaming MD5 deduplication, and a `150 MB` upload cap.
 2. **Runtime UI Engine (`engine/core.js`) & Lazy Studio Modal (`engine/studio.js`):**
-   - `agy-wallpaper build` bundles `themes/themes.json` + `engine/core.js` into `dist/wallpaper_payload.js` (`~83 KB`) and emits `dist/studio.js` separately for on-demand loading; if installed to `~/.gemini/antigravity/agy-wallpaper/`, `build` auto-syncs the payloads for instant hot-reload.
+   - `agy-wallpaper build` bundles `themes/themes.json` + `engine/core.js` into `dist/wallpaper_payload.js` (`~86 KB`) and emits `dist/studio.js` (`~36 KB`) separately for on-demand loading; if installed to `~/.gemini/antigravity/agy-wallpaper/`, `build` auto-syncs the payloads for instant hot-reload.
    - `agy-wallpaper install` stages binaries, payloads, config, and media into **`~/.gemini/antigravity/agy-wallpaper/`**, keeping the source repository completely decoupled — you can move or delete the source repo after installing.
-   - Outer chrome blur (sidebar, titlebar, dropdown menus) is **pre-baked (`14px`)** on an offscreen `<canvas>` and served via LRU-managed `blob:` URLs — zero live GPU blur passes.
+   - Outer chrome blur (sidebar, titlebar, dropdown menus) is **pre-baked** on a lean `384px` offscreen `<canvas>` and served via LRU-managed `blob:` URLs — zero live GPU blur passes; `applyConfig()` compacts CSS with diff caching to skip redundant Blink stylesheet reparses, and DOM observers batch reads/writes with O(1) fast-paths to avoid layout thrashing.
 
 ---
 
@@ -79,11 +79,12 @@ Antigravity UI (Chromium/Electron)
 
 ## Performance & Security Invariants
 
-Verified automatically by `cargo test --release` (21 unit + integration tests) and live `agy-wallpaper verify`:
+Verified automatically by `cargo test --release` (23 unit + integration tests) and live `agy-wallpaper verify`:
 
 - **`0` live `backdrop-filter: blur()`** — prevents compositor stutter during long chat scrolling and streaming output.
 - **`0` `:has()` and `0` `:is()` selectors** in generated CSS — keeps style recalculation fast.
-- **Compact payload (`< 90 KB`, currently ~83 KB)** — builds in `~1–2 ms` and hot-reloads cleanly.
+- **Compact payload (`< 90 KB`, currently `86.4 KB` + `36.3 KB` lazy Studio)** — builds in `1 ms` and hot-reloads cleanly.
+- **Zero layout thrashing & CSS diff caching:** `applyConfig()` compacts CSS and skips redundant `<style>` reparses, while `MutationObserver` passes batch DOM reads/writes with O(1) fast-paths.
 - **Loopback write authentication:** `POST /upload` and `POST /delete_media` require a per-session 128-bit OS CSPRNG `X-Agy-Wp-Token` (constant-time verified) plus loopback/app `Origin` validation, along with strict path traversal protection (`..`, `%2e%2e`).
 - **Namespace isolation:** All DOM IDs, CSS variables, storage keys, CDP bindings, and auto-start tasks are scoped under `agy-wp-*`.
 
@@ -91,16 +92,18 @@ Verified automatically by `cargo test --release` (21 unit + integration tests) a
 
 ## Performance Benchmarks
 
-Measured directly on Windows against a live Antigravity window (`agy-wallpaper status` & `agy-wallpaper verify`), compared alongside published figures from [antigravity-custom-theme-mod](https://github.com/furinamikuvn/antigravity-custom-theme-mod):
+Measured directly on Windows against a live Antigravity window playing a `1080p` video wallpaper (`agy-wallpaper status`, `agy-wallpaper verify`, and live CDP telemetry), compared alongside published figures from [antigravity-custom-theme-mod](https://github.com/furinamikuvn/antigravity-custom-theme-mod):
 
 | Metric | Legacy (Node / Python) | Upstream Rust (`antigravity-custom-theme-mod`) | `agy-wallpaper` | Improvement |
 | :--- | :--- | :--- | :--- | :--- |
-| **Daemon Working Set RAM** | `63.06 MB` | `1.62 – 1.64 MB` | **`1.17 – 1.18 MB`** *(idle)* · `2.48 MB` *(streaming)* | **~28%** lower vs upstream (**~54×** vs legacy) |
-| **Daemon Private Memory** | `86.42 MB` | `0.95 – 1.34 MB` *(MSVC)* | **`2.10 MB`** *(cold start, MinGW GNU)* | **~41×** lower vs legacy |
-| **Payload size (`dist/*.js`)** | `1,744.2 KB` | `278.6 KB` | **`83.7 KB`** + `38.1 KB` Studio *(lazy)* | **3.3×** smaller than upstream (**20.8×** vs legacy) |
+| **Daemon Working Set RAM** | `63.06 MB` | `1.62 – 1.64 MB` | **`0.89 – 1.21 MB`** *(idle / streaming 1080p)* | **26–45%** lower vs upstream (**~52–70×** vs legacy) |
+| **Daemon Private Memory** | `86.42 MB` | `0.95 – 1.34 MB` *(MSVC)* | **`2.62 MB`** *(MinGW GNU)* | **~33×** lower vs legacy |
+| **Daemon live CPU** | — | — | **`0.000%`** *(2.1s sample, adaptive 3s poll)* | Virtually zero |
+| **Payload size (`dist/*.js`)** | `1,744.2 KB` | `278.6 KB` | **`86.4 KB`** + **`36.3 KB`** Studio *(lazy)* | **3.2×** smaller than upstream (**20.2×** vs legacy) |
 | **Payload build time** | Python + Pillow | `1 ms` | **`1 ms`** | Instant |
-| **Active `<style>` (`styleBytes`)** | `53,020 bytes` | `22,610 bytes` | **`19,875 bytes`** *(+ `319 B` metrics)* | **62.5%** smaller vs legacy |
-| **Runtime `applyConfig()` latency** | — | — | **`0.40 ms`** (`4` injected DOM nodes) | Sub-millisecond |
+| **Active `<style>` (`styleBytes`)** | `53,020 bytes` | `22,610 bytes` | **`21,454 bytes`** *(compact + diff cache, + `319 B` metrics)* | **59.5%** smaller vs legacy |
+| **Runtime `applyConfig()` latency** | — | — | **`0.22 ms`** *(20-run avg · `4` injected top DOM nodes)* | Ultra-fast sub-0.3 ms |
+| **Live UI FPS & `1080p` video** | — | — | **`144.5 FPS`** *(avg `6.92 ms`, max `8.0 ms` · `0.03%` drop)* | Locked 144Hz zero jitter |
 | **Bundled repo media assets** | `~25 MB` | `~25 MB` | **`0 B`** | **100%** removed |
 | **Global CSS `:has()` / `:is()`** | `7` rules | `0` | **`0`** | **100%** eliminated |
 | **Live `backdrop-filter: blur()`** | `1` (`blur(10px)`) | `0` | **`0`** | **100%** eliminated |

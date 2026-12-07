@@ -10,7 +10,7 @@ use crate::Result;
 use serde_json::{json, Map, Value};
 use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
-use std::io::{BufReader, Read, Seek, SeekFrom, Write};
+use std::io::{Read, Seek, SeekFrom, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -948,16 +948,20 @@ fn serve_file(
 }
 
 fn stream_copy_exact(file: &mut File, stream: &mut TcpStream, mut remaining: u64) -> Result<()> {
-    let mut reader = BufReader::with_capacity(STREAM_CHUNK, file);
-    let mut buf = vec![0u8; STREAM_CHUNK];
+    let total = remaining;
+    let mut buf = vec![0u8; (remaining as usize).min(STREAM_CHUNK).max(1)];
     while remaining > 0 {
         let want = (remaining as usize).min(buf.len());
-        let n = reader.read(&mut buf[..want])?;
+        let n = file.read(&mut buf[..want])?;
         if n == 0 {
             break;
         }
         stream.write_all(&buf[..n])?;
         remaining -= n as u64;
+    }
+    drop(buf);
+    if total >= 256 * 1024 {
+        trim_working_set();
     }
     Ok(())
 }

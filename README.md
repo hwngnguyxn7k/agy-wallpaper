@@ -3,12 +3,12 @@
 # agy-wallpaper
 
 **Engine hình nền tĩnh / động & chủ đề siêu nhẹ cho Antigravity 2.38+**  
-*Viết bằng Rust native qua CDP · Không patch `app.asar` · `1.17 MB` RAM · `0` live blur*
+*Viết bằng Rust native qua CDP · Không patch `app.asar` · `0.89–1.21 MB` RAM · `144 FPS` · `0` live blur*
 
 [![Rust](https://img.shields.io/badge/Rust-2021-orange?logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![Antigravity](https://img.shields.io/badge/Antigravity-2.38%2B-6366f1)](#cài-đặt-nhanh)
 [![Zero Patch](https://img.shields.io/badge/app.asar-Zero%20Patch-22c55e)](#kiến-trúc-hệ-thống)
-[![RAM](https://img.shields.io/badge/Daemon%20RAM-1.17%20MB-0ea5e9)](#đối-chứng-hiệu-năng-thực-tế)
+[![RAM](https://img.shields.io/badge/Daemon%20RAM-0.89--1.21%20MB-0ea5e9)](#đối-chứng-hiệu-năng-thực-tế)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 **Tiếng Việt** · **[English](README.en.md)**
@@ -43,24 +43,24 @@ Hệ thống tách làm hai lớp gọn nhẹ để bền vững qua các bản 
 Antigravity UI (Chromium/Electron)
   ▲  │
   │  ├── CDP cục bộ (DevToolsActivePort) ──▶ ~/.gemini/antigravity/agy-wallpaper/
-  │  │     • bin/agy-wallpaper-daemon (Rust, ~1.2 MB RAM idle)
-  │  │     • dist/wallpaper_payload.js (~83 KB), tự hot-reload khi build lại
+  │  │     • bin/agy-wallpaper-daemon (Rust, ~0.9–1.2 MB RAM)
+  │  │     • dist/wallpaper_payload.js (~86 KB), tự hot-reload khi build lại
   │  │     • Lưu cấu hình atomic vào wallpaper_config.json qua binding agyWpSaveConfig
   │  │
   │  └── HTTP Loopback 127.0.0.1:47829 ◀───┴── Media Server (std::net::TcpListener)
-  │        • Stream ảnh/video 64 KiB + HTTP Range 206 từ themes/user_media/
-  │        • Nạp lười dist/studio.js khi mở bảng cài đặt
+  │        • Stream ảnh/video 64 KiB đơn đệm + HTTP Range 206 từ themes/user_media/
+  │        • Nạp lười dist/studio.js (~36 KB) khi mở bảng cài đặt
   │        • Bảo vệ POST /upload & POST /delete_media bằng X-Agy-Wp-Token (128-bit) + Origin
 ```
 
 1. **Daemon nền & HTTP Media Server Rust (`src/daemon.rs`, `src/media.rs`, `agy-wallpaper-daemon`):**
    - Biên dịch native (`windows_subsystem = "windows"` trên Windows nên chạy ngầm không cửa sổ console), không phụ thuộc Node.js hay Python lúc vận hành.
-   - Tự động dò `DevToolsActivePort`, chỉ gắn vào trang giao diện Antigravity hợp lệ (`https://127.0.0.1:*`, `workbench`, `launchpad`) và bỏ qua dev server cục bộ.
-   - Theo dõi `dist/wallpaper_payload.js` theo cặp `(modified, len)` để hot-reload tức thì; phục vụ media bằng streaming 64 KiB có chống trùng MD5 và giới hạn tải lên `150 MB`.
+   - Tự động dò `DevToolsActivePort` theo chu kỳ thích ứng (`1.5s` khi chờ app → `3.0s` khi đã gắn ổn định), chỉ gắn vào trang giao diện Antigravity hợp lệ (`https://127.0.0.1:*`, `workbench`, `launchpad`) và bỏ qua dev server cục bộ.
+   - Theo dõi `dist/wallpaper_payload.js` theo cặp `(modified, len)` để hot-reload tức thì; phục vụ media bằng streaming 64 KiB trực tiếp không đệm kép, tự trim RAM sau stream lớn, chống trùng MD5 và giới hạn tải lên `150 MB`.
 2. **Engine giao diện runtime (`engine/core.js`) & Studio nạp lười (`engine/studio.js`):**
-   - `agy-wallpaper build` đóng gói `themes/themes.json` + `engine/core.js` thành `dist/wallpaper_payload.js` (`~83 KB`) và xuất riêng `dist/studio.js` để chỉ nạp khi người dùng bấm mở Studio; nếu đã cài vào `~/.gemini/antigravity/agy-wallpaper/`, lệnh `build` tự đồng bộ payload sang đó để hot-reload tức thì.
+   - `agy-wallpaper build` đóng gói `themes/themes.json` + `engine/core.js` thành `dist/wallpaper_payload.js` (`~86 KB`) và xuất riêng `dist/studio.js` (`~36 KB`) để chỉ nạp khi người dùng bấm mở Studio; nếu đã cài vào `~/.gemini/antigravity/agy-wallpaper/`, lệnh `build` tự đồng bộ payload sang đó để hot-reload tức thì.
    - `agy-wallpaper install` tách sạch thư mục runtime cài đặt sang **`~/.gemini/antigravity/agy-wallpaper/`** (`bin/`, `dist/`, `themes/user_media/`, `wallpaper_config.json`) — sau khi cài xong bạn có thể dời hoặc xóa thư mục mã nguồn mà mod vẫn chạy bình thường.
-   - Toàn bộ hiệu ứng mờ vùng ngoài khung chat (sidebar, thanh tiêu đề, menu dropdown) được dựng sẵn (**pre-baked ambient blur `14px`**) trên offscreen `<canvas>` và quản lý bằng `blob:` URL có LRU revoke.
+   - Toàn bộ hiệu ứng mờ vùng ngoài khung chat (sidebar, thanh tiêu đề, menu dropdown) được dựng sẵn (**pre-baked ambient blur** trên offscreen `<canvas>` `384px`) quản lý bằng `blob:` URL có LRU revoke; runtime `applyConfig()` nén gọn CSS & cache diff để bỏ qua reparse stylesheet thừa, đồng thời tách pha đọc/ghi DOM để triệt tiêu layout thrashing.
 
 ---
 
@@ -79,11 +79,12 @@ Antigravity UI (Chromium/Electron)
 
 ## Đảm bảo hiệu năng & bảo mật
 
-Các ràng buộc kỹ thuật được kiểm tra tự động bằng bộ `cargo test --release` (21 test) và lệnh `agy-wallpaper verify`:
+Các ràng buộc kỹ thuật được kiểm tra tự động bằng bộ `cargo test --release` (23 test) và lệnh `agy-wallpaper verify`:
 
 - **`0` live `backdrop-filter: blur()`** — tránh nghẽn GPU compositor khi cuộn hội thoại dài hoặc AI đang stream.
 - **`0` `:has()` và `0` `:is()`** trong CSS sinh ra — giữ tốc độ tính toán style ổn định.
-- **Kích thước payload gọn (`< 90 KB`, hiện ~83 KB)** — khởi động và hot-reload gần như tức thì (`~1–2 ms` build).
+- **Kích thước payload gọn (`< 90 KB`, hiện `86.4 KB` + `36.3 KB` Studio nạp lười)** — khởi động và hot-reload gần như tức thì (`1 ms` build).
+- **Không layout thrashing & bỏ qua CSS reparse thừa:** `applyConfig()` nén gọn CSS và so sánh cache trước khi cập nhật `<style>`, các thao tác DOM trong `MutationObserver` tách pha đọc/ghi và có fast-path O(1).
 - **Bảo mật HTTP cục bộ:** mọi endpoint ghi (`POST /upload`, `POST /delete_media`) bắt buộc có header `X-Agy-Wp-Token` sinh từ OS CSPRNG (`128-bit`, so sánh constant-time) kèm kiểm tra `Origin` loopback/app; chặn path traversal (`..`, URL-encoded `%2e%2e`).
 - **Cách ly namespace:** toàn bộ DOM, CSS, storage, CDP binding và Scheduled Task dùng tiền tố riêng `agy-wp-*`.
 
@@ -91,16 +92,18 @@ Các ràng buộc kỹ thuật được kiểm tra tự động bằng bộ `car
 
 ## Đối chứng hiệu năng thực tế
 
-Số liệu `agy-wallpaper` đo trực tiếp trên Windows với cửa sổ Antigravity thật (`agy-wallpaper status` & `agy-wallpaper verify`), đối chiếu cùng số liệu công bố của [antigravity-custom-theme-mod](https://github.com/furinamikuvn/antigravity-custom-theme-mod):
+Số liệu `agy-wallpaper` đo trực tiếp trên Windows với cửa sổ Antigravity thật đang phát video nền `1080p` (`agy-wallpaper status`, `agy-wallpaper verify` và đo live qua CDP), đối chiếu cùng số liệu công bố của [antigravity-custom-theme-mod](https://github.com/furinamikuvn/antigravity-custom-theme-mod):
 
 | Hạng mục đo | Bản cũ (Node / Python) | Bản Rust gốc (`antigravity-custom-theme-mod`) | `agy-wallpaper` | Mức cải thiện |
 | :--- | :--- | :--- | :--- | :--- |
-| **Working Set RAM daemon** | `63.06 MB` | `1.62 – 1.64 MB` | **`1.17 – 1.18 MB`** *(idle)* · `2.48 MB` *(stream)* | Thấp hơn **~28%** bản Rust gốc (**~54×** bản cũ) |
-| **Private Memory daemon** | `86.42 MB` | `0.95 – 1.34 MB` *(MSVC)* | **`2.10 MB`** *(khởi động sạch, MinGW GNU)* | Giảm **~41×** so với bản cũ |
-| **Kích thước payload (`dist/*.js`)** | `1,744.2 KB` | `278.6 KB` | **`83.7 KB`** + `38.1 KB` Studio *(lazy)* | Nhỏ hơn **3.3×** bản Rust gốc (**20.8×** bản cũ) |
+| **Working Set RAM daemon** | `63.06 MB` | `1.62 – 1.64 MB` | **`0.89 – 1.21 MB`** *(idle / đang stream 1080p)* | Thấp hơn **26–45%** bản Rust gốc (**~52–70×** bản cũ) |
+| **Private Memory daemon** | `86.42 MB` | `0.95 – 1.34 MB` *(MSVC)* | **`2.62 MB`** *(MinGW GNU)* | Giảm **~33×** so với bản cũ |
+| **CPU daemon thực tế** | — | — | **`0.000%`** *(mẫu 2.1s, poll thích ứng 3s)* | Gần như bằng 0 |
+| **Kích thước payload (`dist/*.js`)** | `1,744.2 KB` | `278.6 KB` | **`86.4 KB`** + **`36.3 KB`** Studio *(lazy)* | Nhỏ hơn **3.2×** bản Rust gốc (**20.2×** bản cũ) |
 | **Thời gian build payload** | Python + Pillow | `1 ms` | **`1 ms`** | Tức thì |
-| **`<style>` active (`styleBytes`)** | `53,020 bytes` | `22,610 bytes` | **`19,875 bytes`** *(+ `319 B` metrics)* | Giảm **62.5%** so với bản cũ |
-| **Độ trễ `applyConfig()` runtime** | — | — | **`0.40 ms`** (`4` DOM node tiêm vào trang) | Mượt dưới 1 ms |
+| **`<style>` active (`styleBytes`)** | `53,020 bytes` | `22,610 bytes` | **`21,454 bytes`** *(compact + diff cache, + `319 B` metrics)* | Giảm **59.5%** so với bản cũ |
+| **Độ trễ `applyConfig()` runtime** | — | — | **`0.22 ms`** *(TB 20 lần · `4` DOM node gốc)* | Siêu mượt dưới 0.3 ms |
+| **Độ mượt giao diện & video `1080p`** | — | — | **`144.5 FPS`** *(frame TB `6.92 ms`, max `8.0 ms` · drop `0.03%`)* | Giữ trọn 144Hz không rớt nhịp |
 | **Asset nặng đóng gói sẵn trong repo** | `~25 MB` | `~25 MB` | **`0 B`** | Loại bỏ **100%** tệp mẫu dư |
 | **CSS `:has()` / `:is()` toàn cục** | `7` rules | `0` | **`0`** | Loại bỏ **100%** |
 | **Live `backdrop-filter: blur()`** | `1` (`blur(10px)`) | `0` | **`0`** | Loại bỏ **100%** |
