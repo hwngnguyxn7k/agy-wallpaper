@@ -7,6 +7,7 @@
   if (window.__AGY_WP_MOD_VER__ !== BUILD_VER) {
     window.__AGY_WP_MOD_VER__ = BUILD_VER;
     window.__AGY_WP_LOADED_MODS__ = {};
+    if (window.__AGY_WP_PALETTE_CACHE__ instanceof Map) window.__AGY_WP_PALETTE_CACHE__.clear();
   }
 
   function loadLazyModule(name) {
@@ -677,44 +678,98 @@
     return '#' + [r, g, b].map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
   }
 
+  function relLum(r, g, b) {
+    const f = (v) => {
+      const c = v / 255;
+      return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  }
+
+  function contrastRatio(a, b) {
+    const l1 = relLum(a[0], a[1], a[2]);
+    const l2 = relLum(b[0], b[1], b[2]);
+    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  }
+
+  function ensureWcagAccent(h, s, startL, bgRgb, isLight) {
+    let l = startL;
+    let rgb = hslToRgb(h, s, l);
+    for (let k = 0; k < 10 && contrastRatio(rgb, bgRgb) < 4.5; k++) {
+      l = isLight ? Math.max(0.24, l - 0.05) : Math.min(0.88, l + 0.04);
+      rgb = hslToRgb(h, s, l);
+    }
+    return rgb;
+  }
+
+  function clampF(v, lo, hi) {
+    return Number(Math.max(lo, Math.min(hi, v)).toFixed(2));
+  }
+
   function buildAutoThemeFromPalette(p) {
     const [pr, pg, pb] = p.primary;
     const [sr, sg, sb] = p.secondary;
     const [br, bg, bb] = p.base;
+    const isLight = Boolean(p.isLight);
+    const z = p.zones || { top: { y: 0.2, std: 0.1 }, left: { y: 0.2, std: 0.1 }, center: { y: 0.2, std: 0.1 }, avgY: 0.2 };
     const pHex = rgbToHex(pr, pg, pb);
     const sHex = rgbToHex(sr, sg, sb);
     const oRgb = `${br}, ${bg}, ${bb}`;
+    const hA = isLight
+      ? clampF(0.44 + (1 - z.top.y) * 0.38 + z.top.std * 0.32, 0.44, 0.82)
+      : clampF(0.24 + z.top.y * 0.44 + z.top.std * 0.35, 0.24, 0.66);
+    const sA = isLight
+      ? clampF(0.48 + (1 - z.left.y) * 0.38 + z.left.std * 0.32, 0.48, 0.84)
+      : clampF(0.26 + z.left.y * 0.44 + z.left.std * 0.35, 0.26, 0.68);
+    const cA = isLight
+      ? clampF(0.56 + (1 - z.center.y) * 0.18 + z.center.std * 0.16, 0.56, 0.74)
+      : clampF(0.58 + z.center.y * 0.32 + z.center.std * 0.28, 0.58, 0.86);
+    const iA = isLight
+      ? clampF(0.60 + (1 - z.center.y) * 0.28 + z.center.std * 0.22, 0.60, 0.86)
+      : clampF(0.46 + z.center.y * 0.32 + z.center.std * 0.25, 0.46, 0.78);
+    const bA = isLight
+      ? clampF(0.12 + z.center.std * 0.35, 0.12, 0.26)
+      : clampF(0.18 + z.center.std * 0.45, 0.18, 0.36);
+    const mRgb = isLight ? '15, 23, 42' : oRgb;
     return {
       concept: 'Auto-synced from wallpaper',
-      isLight: false,
+      isLight,
       primary: pHex,
       secondary: sHex,
-      glow: `rgba(${pr}, ${pg}, ${pb}, 0.28)`,
-      secondaryGlow: `rgba(${sr}, ${sg}, ${sb}, 0.18)`,
-      bg: `linear-gradient(145deg, rgba(${Math.min(255, br + 12)}, ${Math.min(255, bg + 10)}, ${Math.min(255, bb + 14)}, 0.88) 0%, rgba(${br}, ${bg}, ${bb}, 0.94) 100%)`,
-      frameBg: `linear-gradient(135deg, rgba(${pr}, ${pg}, ${pb}, 0.74) 0%, rgba(${sr}, ${sg}, ${sb}, 0.52) 55%, rgba(${pr}, ${pg}, ${pb}, 0.66) 100%)`,
-      textColor: '#f8fafc',
-      borderColor: `rgba(${pr}, ${pg}, ${pb}, 0.38)`,
-      innerBorder: `1px solid rgba(${pr}, ${pg}, ${pb}, 0.20)`,
-      clearBackdrop: true,
+      glow: `rgba(${pr}, ${pg}, ${pb}, ${isLight ? 0.20 : 0.28})`,
+      bg: isLight
+        ? `linear-gradient(145deg, rgba(255, 255, 255, 0.92) 0%, rgba(${oRgb}, 0.96) 100%)`
+        : `linear-gradient(145deg, rgba(${Math.min(255, br + 12)}, ${Math.min(255, bg + 10)}, ${Math.min(255, bb + 14)}, 0.88) 0%, rgba(${oRgb}, 0.94) 100%)`,
+      frameBg: `linear-gradient(135deg, rgba(${pr}, ${pg}, ${pb}, ${isLight ? 0.58 : 0.74}) 0%, rgba(${sr}, ${sg}, ${sb}, ${isLight ? 0.44 : 0.52}) 55%, rgba(${pr}, ${pg}, ${pb}, ${isLight ? 0.52 : 0.66}) 100%)`,
+      textColor: isLight ? '#0f172a' : '#f8fafc',
+      uiTextColor: isLight ? '#0f172a' : 'rgba(248, 250, 252, 0.96)',
+      uiMutedColor: isLight ? '#334155' : 'rgba(241, 245, 249, 0.88)',
+      borderColor: `rgba(${pr}, ${pg}, ${pb}, ${isLight ? 0.30 : 0.38})`,
+      innerBorder: isLight ? '1px solid rgba(15, 23, 42, 0.10)' : `1px solid rgba(${pr}, ${pg}, ${pb}, 0.20)`,
       overlayRgb: oRgb,
-      pureBg: `radial-gradient(circle at 75% 25%, rgba(${pr}, ${pg}, ${pb}, 0.24) 0%, transparent 55%), radial-gradient(circle at 20% 80%, rgba(${sr}, ${sg}, ${sb}, 0.16) 0%, transparent 50%), linear-gradient(160deg, rgb(${br}, ${bg}, ${bb}) 0%, #070910 100%)`,
-      sidebarBg: `rgba(${oRgb}, 0.34)`,
-      sidebarHoverBg: `rgba(${pr}, ${pg}, ${pb}, 0.16)`,
+      pureBg: isLight
+        ? `radial-gradient(circle at 75% 22%, rgba(${pr}, ${pg}, ${pb}, 0.20) 0%, transparent 54%), radial-gradient(circle at 18% 82%, rgba(${sr}, ${sg}, ${sb}, 0.14) 0%, transparent 50%), linear-gradient(160deg, #f8fafc 0%, rgb(${oRgb}) 100%)`
+        : `radial-gradient(circle at 75% 25%, rgba(${pr}, ${pg}, ${pb}, 0.24) 0%, transparent 55%), radial-gradient(circle at 20% 80%, rgba(${sr}, ${sg}, ${sb}, 0.16) 0%, transparent 50%), linear-gradient(160deg, rgb(${oRgb}) 0%, #070910 100%)`,
+      sidebarBg: `rgba(${oRgb}, ${sA})`,
+      sidebarHoverBg: `rgba(${pr}, ${pg}, ${pb}, ${isLight ? 0.12 : 0.16})`,
+      sidebarActiveBg: `rgba(${pr}, ${pg}, ${pb}, ${isLight ? 0.18 : 0.24})`,
       sidebarEnhanceText: true,
-      aiCardBg: `rgba(${oRgb}, 0.70)`,
-      aiCardBorder: `rgba(${pr}, ${pg}, ${pb}, 0.20)`,
-      headerBg: `rgba(${oRgb}, 0.30)`,
-      headerBorder: `rgba(${pr}, ${pg}, ${pb}, 0.14)`,
-      unifiedGlass: true,
-      btnBg: `rgba(${Math.min(255, br + 18)}, ${Math.min(255, bg + 16)}, ${Math.min(255, bb + 22)}, 0.62)`,
-      inputGlassBg: `rgba(${oRgb}, 0.54)`,
-      inputCardBg: `linear-gradient(145deg, rgba(${Math.min(255, br + 10)}, ${Math.min(255, bg + 10)}, ${Math.min(255, bb + 14)}, 0.88) 0%, rgba(${oRgb}, 0.94) 100%)`,
-      modalBg: `rgba(${oRgb}, 0.96)`,
-      modalHeaderBg: `rgba(${Math.min(255, br + 8)}, ${Math.min(255, bg + 8)}, ${Math.min(255, bb + 12)}, 0.92)`,
-      cardBg: `rgba(${Math.min(255, br + 6)}, ${Math.min(255, bg + 6)}, ${Math.min(255, bb + 10)}, 0.82)`,
-      cardSelectedBg: `rgba(${pr}, ${pg}, ${pb}, 0.24)`,
-      wallpaper: ''
+      aiCardBg: `rgba(${oRgb}, ${cA})`,
+      aiCardBorder: isLight ? `rgba(15, 23, 42, ${bA})` : `rgba(${pr}, ${pg}, ${pb}, ${bA})`,
+      headerBg: `rgba(${oRgb}, ${hA})`,
+      headerBorder: isLight ? 'rgba(15, 23, 42, 0.10)' : `rgba(${pr}, ${pg}, ${pb}, 0.16)`,
+      btnBg: isLight
+        ? 'rgba(255, 255, 255, 0.78)'
+        : `rgba(${Math.min(255, br + 18)}, ${Math.min(255, bg + 16)}, ${Math.min(255, bb + 22)}, 0.62)`,
+      inputGlassBg: `rgba(${oRgb}, ${iA})`,
+      modalBg: `rgba(${mRgb}, 0.96)`,
+      modalHeaderBg: isLight
+        ? 'rgba(22, 32, 54, 0.92)'
+        : `rgba(${Math.min(255, br + 8)}, ${Math.min(255, bg + 8)}, ${Math.min(255, bb + 12)}, 0.92)`,
+      cardBg: isLight
+        ? 'rgba(20, 30, 50, 0.84)'
+        : `rgba(${Math.min(255, br + 6)}, ${Math.min(255, bg + 6)}, ${Math.min(255, bb + 10)}, 0.82)`,
+      zoneMetrics: { avgY: +z.avgY.toFixed(2), hA, sA, cA, iA, isLight }
     };
   }
 
@@ -742,25 +797,42 @@
         const data = ctx.getImageData(0, 0, w, h).data;
         c.width = 0; c.height = 0;
 
-        // 18 hue buckets (20 deg each) weighted by saturation & mid-range luminance
+        // 18 hue buckets + 3-zone luminance/variance analysis (top header, left sidebar, center chat)
         const buckets = Array.from({ length: 18 }, () => ({ w: 0, hSin: 0, hCos: 0, s: 0, l: 0 }));
-        let rSum = 0, gSum = 0, bSum = 0, pxCount = 0;
-        for (let i = 0; i < data.length; i += 4) {
-          const r = data[i], g = data[i + 1], b = data[i + 2];
-          rSum += r; gSum += g; bSum += b; pxCount++;
-          const [hue, sat, lum] = rgbToHsl(r, g, b);
-          if (sat < 0.14 || lum < 0.08 || lum > 0.92) continue;
-          const idx = Math.floor(hue / 20) % 18;
-          const weight = (sat * sat) * (1 - Math.abs(lum - 0.52) * 1.1);
-          if (weight <= 0) continue;
-          const rad = (hue * Math.PI) / 180;
-          const bk = buckets[idx];
-          bk.w += weight;
-          bk.hSin += Math.sin(rad) * weight;
-          bk.hCos += Math.cos(rad) * weight;
-          bk.s += sat * weight;
-          bk.l += lum * weight;
+        const zTop = [0, 0, 0], zLeft = [0, 0, 0], zMid = [0, 0, 0];
+        let rSum = 0, gSum = 0, bSum = 0, ySum = 0, pxCount = 0;
+        for (let py = 0; py < h; py++) {
+          for (let px = 0; px < w; px++) {
+            const i = (py * w + px) * 4;
+            const r = data[i], g = data[i + 1], b = data[i + 2];
+            rSum += r; gSum += g; bSum += b; pxCount++;
+            const yN = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+            ySum += yN;
+            if (py < 4) { zTop[0] += yN; zTop[1] += yN * yN; zTop[2]++; }
+            if (px < 11) { zLeft[0] += yN; zLeft[1] += yN * yN; zLeft[2]++; }
+            if (py >= 4 && px >= 11) { zMid[0] += yN; zMid[1] += yN * yN; zMid[2]++; }
+            const [hue, sat, lum] = rgbToHsl(r, g, b);
+            if (sat < 0.14 || lum < 0.08 || lum > 0.92) continue;
+            const idx = Math.floor(hue / 20) % 18;
+            const weight = (sat * sat) * (1 - Math.abs(lum - 0.52) * 1.1);
+            if (weight <= 0) continue;
+            const rad = (hue * Math.PI) / 180;
+            const bk = buckets[idx];
+            bk.w += weight;
+            bk.hSin += Math.sin(rad) * weight;
+            bk.hCos += Math.cos(rad) * weight;
+            bk.s += sat * weight;
+            bk.l += lum * weight;
+          }
         }
+
+        const zStat = (z) => {
+          const y = z[2] ? z[0] / z[2] : 0.2;
+          return { y, std: z[2] ? Math.sqrt(Math.max(0, z[1] / z[2] - y * y)) : 0 };
+        };
+        const avgY = pxCount ? ySum / pxCount : 0.2;
+        const zones = { top: zStat(zTop), left: zStat(zLeft), center: zStat(zMid), avgY };
+        const isLight = avgY > 0.66;
 
         const ranked = buckets
           .map((bk, idx) => ({ idx, ...bk }))
@@ -791,10 +863,12 @@
           sS = Math.max(0.45, Math.min(0.85, second.s / second.w));
         }
 
-        const primary = hslToRgb(pH, pS, 0.68);
-        const secondary = hslToRgb(sH, sS, 0.64);
-        const base = hslToRgb(pH, Math.min(0.36, pS * 0.45), 0.085);
-        const themeObj = buildAutoThemeFromPalette({ primary, secondary, base });
+        const base = isLight
+          ? hslToRgb(pH, Math.min(0.18, pS * 0.25), 0.96)
+          : hslToRgb(pH, Math.min(0.36, pS * 0.45), 0.085);
+        const primary = ensureWcagAccent(pH, pS, isLight ? 0.42 : 0.68, base, isLight);
+        const secondary = ensureWcagAccent(sH, sS, isLight ? 0.40 : 0.64, base, isLight);
+        const themeObj = buildAutoThemeFromPalette({ primary, secondary, base, isLight, zones });
 
         while (cache.size >= 12) cache.delete(cache.keys().next().value);
         cache.set(cacheKey, themeObj);
@@ -1240,6 +1314,8 @@
       }
     `;
 
+    const trans = 'background:transparent!important;background-color:transparent!important;background-image:none!important;';
+    const hSel = 'body[data-has-browser-hole="true"] .agy-shell[data-agy-wp-hole-active="1"]';
     const wpCss = `
       .agy-shell {
         position: relative !important;
@@ -1258,13 +1334,11 @@
       [class*="--shell-canvas"]${ptGuard},
       .agy-shell div.absolute.bottom-0.pointer-events-none,
       .agy-shell [class*="z-50"] .pointer-events-none.right-full,
-      .agy-shell .bg-background${ptGuard}:not(.settings-modal-container):not(.settings-modal-container *):not(#agy-wp-modal-backdrop *):not([data-agy-management-page] *):not([data-agy-powertools-root] *) {
-        background: transparent !important;
-        background-color: transparent !important;
-        background-image: none !important;
+      .agy-shell .bg-background${ptGuard}:not([data-selected="true"]):not([data-testid="new-conversation-button"]):not(.settings-modal-container):not(.settings-modal-container *):not(#agy-wp-modal-backdrop *):not([data-agy-management-page] *):not([data-agy-powertools-root] *) {
+        ${trans}
       }
       ${chatBodyCss}
-      body[data-has-browser-hole="true"] .agy-shell[data-agy-wp-hole-active="1"]::before {
+      ${hSel}::before {
         content: "";
         position: absolute;
         inset: 0;
@@ -1277,21 +1351,19 @@
         clip-path: var(--agy-wp-hole-clip, none);
         will-change: transform;
       }
-      body[data-has-browser-hole="true"] .agy-shell[data-agy-wp-hole-active="1"] > :not([data-has-browser-hole="true"]):not([data-browser-hole]:not([data-browser-hole="false"])):not(.settings-modal-container),
-      body[data-has-browser-hole="true"] .agy-shell[data-agy-wp-hole-active="1"] .browser-hole-opaque:not([data-has-browser-hole="true"]),
-      body[data-has-browser-hole="true"] .agy-shell[data-agy-wp-hole-active="1"] [data-pane-id]:not([data-has-browser-hole="true"]),
-      body[data-has-browser-hole="true"] .agy-shell[data-agy-wp-hole-active="1"] [data-tiling-pane]:not([data-has-browser-hole="true"]),
-      body[data-has-browser-hole="true"] .agy-shell[data-agy-wp-hole-active="1"] [data-main-content-header]:not([data-has-browser-hole="true"]),
-      body[data-has-browser-hole="true"] .agy-shell[data-agy-wp-hole-active="1"] [data-side-panel-strip]:not([data-has-browser-hole="true"]) {
-        background: transparent !important;
-        background-color: transparent !important;
-        background-image: none !important;
+      ${hSel} > :not([data-has-browser-hole="true"]):not([data-browser-hole]:not([data-browser-hole="false"])):not(.settings-modal-container),
+      ${hSel} .browser-hole-opaque:not([data-has-browser-hole="true"]),
+      ${hSel} [data-pane-id]:not([data-has-browser-hole="true"]),
+      ${hSel} [data-tiling-pane]:not([data-has-browser-hole="true"]),
+      ${hSel} [data-main-content-header]:not([data-has-browser-hole="true"]),
+      ${hSel} [data-side-panel-strip]:not([data-has-browser-hole="true"]) {
+        ${trans}
       }
-      body[data-has-browser-hole="true"] .agy-shell[data-agy-wp-hole-active="1"] [data-main-content-body]:not([data-has-browser-hole="true"]),
-      body[data-has-browser-hole="true"] .agy-shell[data-agy-wp-hole-active="1"] [data-side-panel-body]:not([data-has-browser-hole="true"]) {
+      ${hSel} [data-main-content-body]:not([data-has-browser-hole="true"]),
+      ${hSel} [data-side-panel-body]:not([data-has-browser-hole="true"]) {
         box-shadow: none !important;
       }
-      body[data-has-browser-hole="true"] .agy-shell[data-agy-wp-hole-active="1"] [data-split-sash] {
+      ${hSel} [data-split-sash] {
         background: rgba(56, 189, 248, 0.14) !important;
         background-image: none !important;
       }
@@ -1301,7 +1373,7 @@
     const isDefaultInput = st.inputStyle === 'default';
     const inputCardBg = isLiquidGlass
       ? (isLight
-        ? 'linear-gradient(180deg, rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0.34) 48%, rgba(240, 246, 255, 0.44) 100%)'
+        ? 'linear-gradient(180deg, rgba(255, 255, 255, 0.68) 0%, rgba(248, 250, 255, 0.52) 52%, rgba(240, 246, 255, 0.58) 100%)'
         : 'linear-gradient(180deg, rgba(255, 255, 255, 0.20) 0%, rgba(255, 255, 255, 0.06) 42%, rgba(12, 16, 28, 0.24) 100%)')
       : isDefaultInput
       ? (isLight ? 'rgba(255, 255, 255, 0.90)' : 'rgba(18, 20, 26, 0.90)')
@@ -1336,6 +1408,7 @@
       : (bubbleTheme.innerBorder || '1px solid rgba(255, 255, 255, 0.07)');
 
     const sidebarBg = mainTheme.sidebarBg || 'rgba(10, 14, 24, 0.34)';
+    const sidebarActiveBg = mainTheme.sidebarActiveBg || (isLight ? 'rgba(37, 99, 235, 0.16)' : 'rgba(167, 139, 250, 0.22)');
     const btnBg = mainTheme.btnBg || 'rgba(24, 32, 54, 0.60)';
 
     const uiInk = mainTheme.uiTextColor || (isLight ? '#0f172a' : 'rgba(248, 250, 252, 0.96)');
@@ -1360,8 +1433,11 @@
       }
     ` : '';
 
+    const ar = '.agy-shell [data-testid="agent-response"]';
+    const ct = '.agy-shell [data-testid="cascade-system-message-toolbar"]';
+    const uf = '.agy-shell [data-testid="user-message"] [data-testid="user-input-step"] > div.flex.flex-row.items-center.justify-end';
     const aiCardCss = mainTheme.aiCardBg ? `
-      .agy-shell [data-testid="agent-response"] {
+      ${ar} {
         background: ${mainTheme.aiCardBg} !important;
         ${isLight ? `color: ${uiInk} !important;` : ''}
         backdrop-filter: none !important;
@@ -1372,7 +1448,7 @@
         box-sizing: border-box !important;
         overflow: hidden !important;
       }
-      .agy-shell [data-testid="agent-response"][data-agy-wp-resp="empty"] {
+      ${ar}[data-agy-wp-resp="empty"] {
         background: transparent !important;
         border-color: transparent !important;
         border-width: 0 !important;
@@ -1393,12 +1469,12 @@
         box-shadow: ${isLight ? '0 4px 14px rgba(15, 23, 42, 0.08)' : '0 4px 14px rgba(0, 0, 0, 0.28)'} !important;
         box-sizing: border-box !important;
       }
-      .agy-shell [data-testid="cascade-system-message-toolbar"] {
+      ${ct} {
         padding-left: 0 !important;
         padding-right: 0 !important;
       }
-      .agy-shell [data-testid="cascade-system-message-toolbar"] > div,
-      .agy-shell [data-testid="user-message"] [data-testid="user-input-step"] > div.flex.flex-row.items-center.justify-end {
+      ${ct} > div,
+      ${uf} {
         width: fit-content !important;
         max-width: 100% !important;
         background: ${isLight ? 'rgba(255, 255, 255, 0.78)' : `rgba(${overlayRgb}, 0.62)`} !important;
@@ -1406,29 +1482,29 @@
         border-radius: 10px !important;
         box-shadow: ${isLight ? '0 2px 10px rgba(15, 23, 42, 0.08)' : '0 2px 10px rgba(0, 0, 0, 0.26)'} !important;
       }
-      .agy-shell [data-testid="cascade-system-message-toolbar"] > div {
+      ${ct} > div {
         margin: 6px 0 0 0 !important;
         padding: 3px 10px !important;
       }
-      .agy-shell [data-testid="user-message"] [data-testid="user-input-step"] > div.flex.flex-row.items-center.justify-end {
+      ${uf} {
         margin-top: 2px !important;
         padding: 2px 8px !important;
       }
-      .agy-shell [data-testid="cascade-system-message-toolbar"] .text-muted-foreground,
-      .agy-shell [data-testid="cascade-system-message-toolbar"] button,
-      .agy-shell [data-testid="cascade-system-message-toolbar"] span,
-      .agy-shell [data-testid="user-message"] [data-testid="user-input-step"] > div.flex.flex-row.items-center.justify-end .text-muted-foreground,
-      .agy-shell [data-testid="user-message"] [data-testid="user-input-step"] > div.flex.flex-row.items-center.justify-end button,
-      .agy-shell [data-testid="user-message"] [data-testid="user-input-step"] > div.flex.flex-row.items-center.justify-end span {
+      ${ct} .text-muted-foreground,
+      ${ct} button,
+      ${ct} span,
+      ${uf} .text-muted-foreground,
+      ${uf} button,
+      ${uf} span {
         color: ${uiMutedInk} !important;
         text-shadow: ${isLight ? 'none' : '0 1px 2px rgba(0, 0, 0, 0.7)'};
       }
-      .agy-shell [data-testid="cascade-system-message-toolbar"] button:hover,
-      .agy-shell [data-testid="user-message"] [data-testid="user-input-step"] > div.flex.flex-row.items-center.justify-end button:hover {
+      ${ct} button:hover,
+      ${uf} button:hover {
         color: ${uiInk} !important;
       }
-      .agy-shell [data-testid="agent-response"] .md-table-bleed,
-      .agy-shell [data-testid="agent-response"] .md-table-host {
+      ${ar} .md-table-bleed,
+      ${ar} .md-table-host {
         width: 100% !important;
         min-width: 0 !important;
         max-width: 100% !important;
@@ -1440,8 +1516,8 @@
         transform: none !important;
         box-sizing: border-box !important;
       }
-      .agy-shell [data-testid="agent-response"] .md-table-scroll,
-      .agy-shell [data-testid="agent-response"] .agy-wp-table-scroll-wrap {
+      ${ar} .md-table-scroll,
+      ${ar} .agy-wp-table-scroll-wrap {
         display: block !important;
         width: 100% !important;
         min-width: 0 !important;
@@ -1455,7 +1531,7 @@
         scrollbar-width: auto !important;
         scrollbar-color: auto !important;
       }
-      .agy-shell [data-testid="agent-response"] .md-table-frame {
+      ${ar} .md-table-frame {
         width: fit-content !important;
         min-width: 100% !important;
         max-width: none !important;
@@ -1463,26 +1539,26 @@
         transform: none !important;
         box-sizing: border-box !important;
       }
-      .agy-shell [data-testid="agent-response"] .md-table-scroll::-webkit-scrollbar,
-      .agy-shell [data-testid="agent-response"] .agy-wp-table-scroll-wrap::-webkit-scrollbar {
+      ${ar} .md-table-scroll::-webkit-scrollbar,
+      ${ar} .agy-wp-table-scroll-wrap::-webkit-scrollbar {
         height: 8px !important;
         display: block !important;
       }
-      .agy-shell [data-testid="agent-response"] .md-table-scroll::-webkit-scrollbar-track,
-      .agy-shell [data-testid="agent-response"] .agy-wp-table-scroll-wrap::-webkit-scrollbar-track {
+      ${ar} .md-table-scroll::-webkit-scrollbar-track,
+      ${ar} .agy-wp-table-scroll-wrap::-webkit-scrollbar-track {
         background: ${isLight ? 'rgba(15, 23, 42, 0.06)' : 'rgba(255, 255, 255, 0.06)'} !important;
         border-radius: 9999px !important;
       }
-      .agy-shell [data-testid="agent-response"] .md-table-scroll::-webkit-scrollbar-thumb,
-      .agy-shell [data-testid="agent-response"] .agy-wp-table-scroll-wrap::-webkit-scrollbar-thumb {
+      ${ar} .md-table-scroll::-webkit-scrollbar-thumb,
+      ${ar} .agy-wp-table-scroll-wrap::-webkit-scrollbar-thumb {
         background: ${isLight ? 'rgba(15, 23, 42, 0.34)' : 'rgba(148, 163, 184, 0.48)'} !important;
         border-radius: 9999px !important;
       }
-      .agy-shell [data-testid="agent-response"] .md-table-scroll::-webkit-scrollbar-thumb:hover,
-      .agy-shell [data-testid="agent-response"] .agy-wp-table-scroll-wrap::-webkit-scrollbar-thumb:hover {
+      ${ar} .md-table-scroll::-webkit-scrollbar-thumb:hover,
+      ${ar} .agy-wp-table-scroll-wrap::-webkit-scrollbar-thumb:hover {
         background: ${isLight ? 'rgba(15, 23, 42, 0.54)' : 'rgba(148, 163, 184, 0.72)'} !important;
       }
-      .agy-shell [data-testid="agent-response"] table {
+      ${ar} table {
         width: 100% !important;
         min-width: 100% !important;
         max-width: none !important;
@@ -1490,31 +1566,23 @@
         table-layout: auto !important;
         box-sizing: border-box !important;
       }
-      .agy-shell [data-testid="agent-response"] th,
-      .agy-shell [data-testid="agent-response"] td {
+      ${ar} th,
+      ${ar} td {
         max-width: none !important;
         white-space: normal !important;
         word-break: normal !important;
         overflow-wrap: break-word !important;
         padding: 8px 12px !important;
       }
-      .agy-shell [data-testid="agent-response"] td .inline-pill-wrap,
-      .agy-shell [data-testid="agent-response"] th .inline-pill-wrap {
+      ${ar} td .inline-pill-wrap,
+      ${ar} th .inline-pill-wrap {
         min-width: 0 !important;
       }
       ${isLight ? `
       .agy-shell [data-main-content-body="true"]${ptGuard},
-      .agy-shell [data-testid="agent-response"] p,
-      .agy-shell [data-testid="agent-response"] li,
-      .agy-shell [data-testid="agent-response"] span,
-      .agy-shell [data-testid="agent-response"] code,
-      .agy-shell [data-testid="agent-response"] h1,
-      .agy-shell [data-testid="agent-response"] h2,
-      .agy-shell [data-testid="agent-response"] h3,
-      .agy-shell [data-testid="agent-response"] h4,
-      .agy-shell [data-testid="agent-response"] strong,
-      .agy-shell [data-testid="agent-response"] td,
-      .agy-shell [data-testid="agent-response"] th {
+      ${ar} p, ${ar} li, ${ar} span, ${ar} code,
+      ${ar} h1, ${ar} h2, ${ar} h3, ${ar} h4,
+      ${ar} strong, ${ar} td, ${ar} th {
         color: ${uiInk};
       }
       ` : ''}
@@ -1529,23 +1597,22 @@
       hookShellMetrics(true);
     }
 
+    const spb = `.agy-shell [data-side-panel-body="true"]${ptGuard}`;
+    const sp = `body:not([data-has-browser-hole="true"]) ${spb}:not([data-has-browser-hole="true"]):not([data-agy-wp-has-hole="1"])`;
     const sidePanelCss = `
-      body:not([data-has-browser-hole="true"]) .agy-shell [data-side-panel-body="true"]${ptGuard}:not([data-has-browser-hole="true"]):not([data-agy-wp-has-hole="1"]) {
+      ${sp} {
         background: ${mainTheme.aiCardBg || `rgba(${overlayRgb}, 0.72)`} !important;
         ${isLight ? `color: ${uiInk} !important;` : ''}
         backdrop-filter: none !important;
         border-left: 1px solid ${mainTheme.aiCardBorder || (isLight ? 'rgba(15, 23, 42, 0.14)' : 'rgba(255, 255, 255, 0.14)')} !important;
         box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04) !important;
       }
-      body:not([data-has-browser-hole="true"]) .agy-shell [data-side-panel-body="true"]${ptGuard}:not([data-has-browser-hole="true"]):not([data-agy-wp-has-hole="1"]) pre {
+      ${sp} pre {
         background: ${preCodeBg} !important;
         border: 1px solid ${mainTheme.aiCardBorder || (isLight ? 'rgba(15, 23, 42, 0.14)' : 'rgba(255, 255, 255, 0.14)')} !important;
         border-radius: 10px !important;
       }
-      .agy-shell [data-side-panel-body="true"]${ptGuard} h1,
-      .agy-shell [data-side-panel-body="true"]${ptGuard} h2,
-      .agy-shell [data-side-panel-body="true"]${ptGuard} h3,
-      .agy-shell [data-side-panel-body="true"]${ptGuard} h4 {
+      ${spb} h1, ${spb} h2, ${spb} h3, ${spb} h4 {
         ${isLight ? `color: ${uiInk} !important;` : ''}
         text-shadow: ${isLight ? 'none' : '0 1px 6px rgba(0, 0, 0, 0.85)'};
       }
@@ -1555,21 +1622,23 @@
       ? `background-image: linear-gradient(rgba(0, 0, 0, ${darknessAlpha}), rgba(0, 0, 0, ${darknessAlpha})) !important;`
       : 'background-image: none !important;';
 
+    const tb = '.agy-shell [class*="@container/titlebar"]';
+    const tbBar = `${tb} [data-testid="pane-titlebar-toolbar"]`;
     const headerCss = `
       .agy-shell [data-main-content-header],
-      .agy-shell [class*="@container/titlebar"] {
+      ${tb} {
         background-color: ${mainTheme.headerBg || 'rgba(10, 14, 24, 0.28)'} !important;
         ${chromeDarkOverlay}
         backdrop-filter: none !important;
         border-bottom: 1px solid ${mainTheme.headerBorder || 'rgba(167, 139, 250, 0.12)'} !important;
       }
-      .agy-shell [class*="@container/titlebar"] [data-testid="breadcrumb-segment"],
-      .agy-shell [class*="@container/titlebar"] [data-testid="pane-titlebar-toolbar"] button,
-      .agy-shell [class*="@container/titlebar"] [data-testid="pane-titlebar-toolbar"] span {
+      ${tb} [data-testid="breadcrumb-segment"],
+      ${tbBar} button,
+      ${tbBar} span {
         color: ${uiInk} !important;
         text-shadow: ${uiShadow};
       }
-      .agy-shell [class*="@container/titlebar"] [data-testid="pane-titlebar-toolbar"] button.border {
+      ${tbBar} button.border {
         background: ${isLight ? 'rgba(255, 255, 255, 0.56)' : 'rgba(6, 11, 24, 0.36)'} !important;
         border-color: ${pillBorder} !important;
       }
@@ -1598,48 +1667,74 @@
       }
     `;
 
+    const sr = 'body[data-agy-theme] .agy-shell .agy-sidebar-row';
+    const ch = 'body[data-agy-theme] .agy-shell [data-testid="conversation-row-history"] .agy-row-actions';
+    const bt = '.surface-composer > :not(.surface-composer-card) [data-testid="input-box-bottom-toolbar"]';
+    const sb = '.agy-shell .bg-sidebar';
+    const sc = '.surface-composer-card';
+    const sa = `${sb} .agy-sidebar-row[data-selected="true"],${sb} [data-testid="conversation-row-sidebar"][data-selected="true"]`;
+    const ubP = 'html[data-agy-user-bubble]';
+    const ubS = '.agy-shell [data-testid="user-input-step"]';
+    const ubM = '[data-testid="user-message-bubble"]';
+    const pillS = (sfx) => [
+      `.surface-composer [data-testid="project-selector-trigger"]${sfx}`,
+      `.surface-composer [data-testid="branch-pill-trigger"]${sfx}`,
+      `.surface-composer [aria-label="Select Environment"]${sfx}`,
+      `${bt} button${sfx}`,
+      `${bt} [role="button"]${sfx}`
+    ].join(',');
     const nextStyleCss = compactCss(`
       ${wpCss}
       ${sidebarOuterCss}
-      .agy-shell .bg-sidebar .bg-sidebar,
+      ${sb} .bg-sidebar,
       .agy-shell [data-sidebar="true"] .bg-sidebar,
-      .agy-shell .bg-sidebar [class*="group/headerbtn"],
-      .agy-shell .bg-sidebar [class*="group/section-header"] {
+      ${sb} [class*="group/headerbtn"],
+      ${sb} [class*="group/section-header"] {
         background: transparent !important;
         backdrop-filter: none !important;
       }
-      .agy-shell .bg-sidebar .agy-wp-scrolled > .w-full.relative > .bg-sidebar[style*="position: sticky"] {
+      ${sb} .agy-wp-scrolled > .w-full.relative > .bg-sidebar[style*="position: sticky"] {
         opacity: 0 !important;
         pointer-events: none !important;
         transition: opacity 0.14s ease !important;
       }
-      .agy-shell .bg-sidebar [class*="group/header"]:not([class*="group/headerbtn"]) {
+      ${sb} [class*="group/header"]:not([class*="group/headerbtn"]) {
         border-radius: 7px !important;
       }
-      .agy-shell .bg-sidebar [class*="group/header"]:not([class*="group/headerbtn"]):hover,
-      .agy-shell .bg-sidebar a:hover,
-      body[data-agy-theme] .agy-shell .bg-sidebar .agy-sidebar-row:hover {
+      ${sb} [class*="group/header"]:not([class*="group/headerbtn"]):hover,
+      ${sb} a:hover,
+      body[data-agy-theme] ${sb} .agy-sidebar-row:hover {
         background: ${sidebarHoverBg} !important;
       }
-      .agy-shell .bg-sidebar [class*="group/headerbtn"],
-      .agy-shell .bg-sidebar [class*="group/headerbtn"]:hover,
-      .agy-shell .bg-sidebar [class*="group/headerbtn"] button {
+      ${sa} {
+        background: ${sidebarActiveBg} !important;
+        border: 1px solid ${mainTheme.borderColor || (isLight ? 'rgba(37, 99, 235, 0.34)' : 'rgba(167, 139, 250, 0.36)')} !important;
+        box-shadow: 0 2px 8px ${isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(0, 0, 0, 0.24)'} !important;
+      }
+      ${sb} [data-testid="new-conversation-button"] {
+        background: ${isLight ? 'rgba(255, 255, 255, 0.58)' : 'rgba(255, 255, 255, 0.08)'} !important;
+        box-shadow: ${isLight ? 'inset 0 1px 0 rgba(255, 255, 255, 0.85), inset 0 0 0 1px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.06)' : 'inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 0 0 1px rgba(255, 255, 255, 0.16), 0 2px 6px rgba(0, 0, 0, 0.24)'} !important;
+      }
+      ${sb} [data-testid="new-conversation-button"]:hover {
+        background: ${isLight ? 'rgba(255, 255, 255, 0.78)' : 'rgba(255, 255, 255, 0.14)'} !important;
+      }
+      ${sb} [class*="group/headerbtn"],
+      ${sb} [class*="group/headerbtn"]:hover,
+      ${sb} [class*="group/headerbtn"] button {
         background: transparent !important;
         border-radius: 7px !important;
       }
-      .agy-shell .bg-sidebar .agy-sidebar-row > a:hover {
+      ${sb} .agy-sidebar-row > a:hover {
         background: transparent !important;
       }
-      body[data-agy-theme] .agy-shell .agy-sidebar-row .agy-row-actions,
-      body[data-agy-theme] .agy-shell .agy-sidebar-row .agy-row-actions:not([data-flow-actions="true"])::before,
-      body[data-agy-theme] .agy-shell .agy-sidebar-row .agy-row-shortcut-badge,
-      body[data-agy-theme] .agy-shell .agy-sidebar-row .agy-row-shortcut-badge::before,
-      body[data-agy-theme] .agy-shell [data-testid="conversation-row-history"] .agy-row-actions,
-      body[data-agy-theme] .agy-shell [data-testid="conversation-row-history"] .agy-row-actions:not([data-flow-actions="true"])::before,
-      body[data-agy-theme] .agy-shell [data-testid="conversation-row-history"] .agy-row-actions::before {
-        background: transparent !important;
-        background-color: transparent !important;
-        background-image: none !important;
+      ${sr} .agy-row-actions,
+      ${sr} .agy-row-actions:not([data-flow-actions="true"])::before,
+      ${sr} .agy-row-shortcut-badge,
+      ${sr} .agy-row-shortcut-badge::before,
+      ${ch},
+      ${ch}:not([data-flow-actions="true"])::before,
+      ${ch}::before {
+        ${trans}
         box-shadow: none !important;
       }
       .agy-shell .agy-sidebar-row:hover > .pointer-events-none.grow {
@@ -1656,13 +1751,11 @@
         box-shadow: 0 2px 12px rgba(0, 0, 0, 0.25) !important;
       }
 
-      html[data-agy-user-bubble] body[data-agy-theme] .agy-shell [data-testid="user-input-step"] .agy-user-bubble-frame,
-      html[data-agy-user-bubble] .agy-shell [data-testid="user-input-step"] .agy-user-bubble-frame,
+      ${ubP} body[data-agy-theme] ${ubS} .agy-user-bubble-frame,
+      ${ubP} ${ubS} .agy-user-bubble-frame,
       body[data-agy-theme] .agy-shell .agy-user-bubble-frame,
       .agy-shell .agy-user-bubble-frame {
-        background: transparent !important;
-        background-color: transparent !important;
-        background-image: none !important;
+        ${trans}
         border: none !important;
         border-radius: 14px !important;
         box-shadow: none !important;
@@ -1670,11 +1763,10 @@
         overflow: visible !important;
         padding: 0 !important;
       }
-
-      html[data-agy-user-bubble] body[data-agy-theme] .agy-shell [data-testid="user-input-step"] [data-testid="user-message-bubble"],
-      html[data-agy-user-bubble] .agy-shell [data-testid="user-input-step"] [data-testid="user-message-bubble"],
+      ${ubP} body[data-agy-theme] ${ubS} ${ubM},
+      ${ubP} ${ubS} ${ubM},
       body[data-agy-theme] .agy-shell .agy-user-bubble,
-      .agy-shell [data-testid="user-message-bubble"],
+      .agy-shell ${ubM},
       .agy-shell .agy-user-bubble {
         background: ${isLight ? 'rgba(219, 234, 254, 0.74)' : 'rgba(25, 38, 64, 0.68)'} !important;
         background-color: ${isLight ? 'rgba(219, 234, 254, 0.74)' : 'rgba(25, 38, 64, 0.68)'} !important;
@@ -1688,14 +1780,12 @@
         overflow: visible !important;
         font-weight: 450 !important;
       }
-
-      html[data-agy-user-bubble][data-agy-bubble-fg] body[data-agy-theme] .agy-shell [data-testid="user-input-step"] [data-testid="user-message-bubble"],
-      html[data-agy-user-bubble][data-agy-bubble-fg] body[data-agy-theme] .agy-shell [data-testid="user-input-step"] [data-testid="user-message-bubble"] *,
+      ${ubP}[data-agy-bubble-fg] body[data-agy-theme] ${ubS} ${ubM},
+      ${ubP}[data-agy-bubble-fg] body[data-agy-theme] ${ubS} ${ubM} *,
       body[data-agy-theme] .agy-shell .agy-user-bubble *,
-      .agy-shell [data-testid="user-message-bubble"] * {
+      .agy-shell ${ubM} * {
         color: ${isLight ? '#0f172a' : '#f8fafc'} !important;
       }
-
       .surface-composer {
         background: ${inputOuterBorder} !important;
         border-radius: ${isLiquidGlass ? '20px' : '16px'} !important;
@@ -1703,20 +1793,23 @@
         box-shadow: ${inputOuterShadow} !important;
         position: relative !important;
       }
-
-      .surface-composer-card {
+      ${sc} {
         background: ${inputCardBg} !important;
         backdrop-filter: none !important;
         border-radius: ${isLiquidGlass ? '18.5px' : '14.5px'} !important;
         border: ${inputInnerBorder} !important;
         box-shadow: ${inputInnerShadow} !important;
+        ${isLight ? '--foreground:#0f172a;--secondary-foreground:#1e293b;--muted-foreground:#334155;--secondary:rgba(15,23,42,0.08);--success:#15803d;--warning:#b45309;color:#0f172a!important;caret-color:#0f172a!important;' : ''}
       }
-
-      .surface-composer [data-testid="project-selector-trigger"],
-      .surface-composer [data-testid="branch-pill-trigger"],
-      .surface-composer [aria-label="Select Environment"],
-      .surface-composer > :not(.surface-composer-card) [data-testid="input-box-bottom-toolbar"] button,
-      .surface-composer > :not(.surface-composer-card) [data-testid="input-box-bottom-toolbar"] [role="button"] {
+      ${isLight ? `
+      ${sc} [contenteditable],${sc} textarea,${sc} input{color:#0f172a!important;caret-color:#0f172a!important}
+      ${sc} p.pointer-events-none{color:#475569!important;opacity:.86!important}
+      ${sc} .text-secondary-foreground:not([style*="color"]),${sc} .text-muted-foreground:not([style*="color"]),${sc} button:not(.bg-foreground):not([style*="color"]){color:#1e293b!important}
+      .surface-composer ${sc} .bg-foreground{background-color:#0f172a!important;color:#f8fafc!important}
+      .surface-composer ${sc} .bg-foreground button,.surface-composer ${sc} .bg-foreground svg{color:#f8fafc!important}
+      ${sc} .opacity-50{opacity:.72!important}
+      ` : ''}
+      ${pillS('')} {
         background: ${pillBg} !important;
         color: ${pillText} !important;
         border: 1px solid ${pillBorder} !important;
@@ -1726,20 +1819,12 @@
         margin: 1px 2px !important;
         transition: background-color 0.15s ease, border-color 0.15s ease !important;
       }
-      .surface-composer [data-testid="project-selector-trigger"]:hover,
-      .surface-composer [data-testid="branch-pill-trigger"]:hover,
-      .surface-composer [aria-label="Select Environment"]:hover,
-      .surface-composer > :not(.surface-composer-card) [data-testid="input-box-bottom-toolbar"] button:hover,
-      .surface-composer > :not(.surface-composer-card) [data-testid="input-box-bottom-toolbar"] [role="button"]:hover {
+      ${pillS(':hover')} {
         background: ${pillHoverBg} !important;
         border-color: ${mainTheme.borderColor} !important;
         color: ${pillText} !important;
       }
-      .surface-composer [data-testid="project-selector-trigger"] *,
-      .surface-composer [data-testid="branch-pill-trigger"] *,
-      .surface-composer [aria-label="Select Environment"] *,
-      .surface-composer > :not(.surface-composer-card) [data-testid="input-box-bottom-toolbar"] button *,
-      .surface-composer > :not(.surface-composer-card) [data-testid="input-box-bottom-toolbar"] [role="button"] * {
+      ${pillS(' *')} {
         color: ${pillText} !important;
       }
 
@@ -1760,7 +1845,7 @@
 
   function syncTitleBarOverlay(stOverride) {
     const st = stOverride || getState();
-    const activeTh = THEMES[st.themeName] || THEMES[DEFAULT_THEME_KEY] || {};
+    const activeTh = getEffectiveTheme(st) || {};
     if (window.electronNative && typeof window.electronNative.setTitleBarOverlay === 'function') {
       try {
         window.electronNative.setTitleBarOverlay({

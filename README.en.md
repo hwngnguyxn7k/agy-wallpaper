@@ -71,7 +71,7 @@ Antigravity UI (Chromium/Electron)
 | **Live & Static Wallpapers** | Supports `JPG`, `PNG`, `WebP`, `AVIF`, `GIF` and `MP4`, `WebM`, `MOV` (up to `150 MB`). Videos play at their native framerate via hardware decoding over `HTTP Range 206`, automatically pausing when minimized, moved to another Virtual Desktop, or fully occluded by other windows *(keeps playing when clicking the Taskbar or side-by-side)*. |
 | **Seamless Chat Cover + Ambient Blur** | Wallpapers fill the chat viewport seamlessly (`object-fit: cover`), while the outer shell (sidebar, titlebar, dropdown menus) automatically blends with a pre-baked `14px` ambient blur derived from the active wallpaper. |
 | **Unified Media Library** | Upload via native file picker or drag-and-drop anywhere in the Studio modal (large images auto-optimize to WebP `≤ 2560px`). Images and videos live side-by-side in one library with 1-click switching and per-item deletion from disk. |
-| **Theme & Auto-Color Sync** | 4 pure-CSS presets (`Midnight Obsidian`, `Aurora Violet`, `Warm Amber`, `Daylight Crystal`) unifying glass surfaces, chat bubbles, and composer styling — plus **Sync with Wallpaper** to extract a live accent/glass palette from the active image or video. |
+| **Theme & Auto-Color Sync** | 4 pure-CSS presets (`Midnight Obsidian`, `Aurora Violet`, `Warm Amber`, `Daylight Crystal`) unifying glass surfaces, chat bubbles, and composer styling — plus **Sync with Wallpaper** featuring **3-zone luminance & detail-clutter adaptive glass** (Header / Sidebar / Chat), auto **Dark / Light** glass switching, and **WCAG AA (`≥ 4.5:1`)** accent contrast enforcement. |
 | **3 Composer Frame Styles** | **Default** (clean native look) · **Glass** (translucent theme-matched glass) · **Liquid Glass** (luminous specular rim & sheen with `0` live blur). |
 | **Quick Controls & Bilingual UI** | Compact **Wallpaper** icon button in the top titlebar (left of `⋮`), instant master **Mod ON / OFF** toggle in the Studio header, **Background Brightness (`0–100%`)** and **Chat Blur (`0–100%`)** sliders, JSON import/export, and **VI / EN** UI. |
 
@@ -83,7 +83,7 @@ Verified automatically by `cargo test --release` (24 unit + integration tests) a
 
 - **`0` live `backdrop-filter: blur()`** — prevents compositor stutter during long chat scrolling and streaming output.
 - **`0` `:has()` and `0` `:is()` selectors** in generated CSS — keeps style recalculation fast.
-- **Compact payload (`< 90 KB`, currently `87.5 KB` + `36.3 KB` lazy Studio)** — builds in `1 ms` and hot-reloads cleanly.
+- **Compact payload (`< 90 KB`, currently `87.1 KB` + `36.3 KB` lazy Studio)** — builds in `1 ms` and hot-reloads cleanly.
 - **GPU & DOM runtime hygiene:** Isolates the background layer with `contain: strict`, pauses video decoding via native Windows Z-order occlusion detection, compacts CSS with diff caching in `applyConfig()`, and batches DOM reads/writes with O(1) fast-paths to avoid layout thrashing.
 - **Loopback write authentication:** `POST /upload` and `POST /delete_media` require a per-session 128-bit OS CSPRNG `X-Agy-Wp-Token` (constant-time verified) plus loopback/app `Origin` validation, along with strict path traversal protection (`..`, `%2e%2e`).
 - **Namespace isolation:** All DOM IDs, CSS variables, storage keys, CDP bindings, and auto-start tasks are scoped under `agy-wp-*`.
@@ -99,9 +99,9 @@ Measured directly on Windows against a live Antigravity window playing a `1080p`
 | **Daemon Working Set RAM** | `63.06 MB` | `1.62 – 1.64 MB` | **`0.89 – 1.21 MB`** *(idle / streaming 1080p)* | **26–45%** lower vs upstream (**~52–70×** vs legacy) |
 | **Daemon Private Memory** | `86.42 MB` | `0.95 – 1.34 MB` *(MSVC)* | **`2.62 MB`** *(MinGW GNU)* | **~33×** lower vs legacy |
 | **Daemon live CPU** | — | — | **`0.000%`** *(2.1s sample, adaptive 3s poll)* | Virtually zero |
-| **Payload size (`dist/*.js`)** | `1,744.2 KB` | `278.6 KB` | **`87.5 KB`** + **`36.3 KB`** Studio *(lazy)* | **3.2×** smaller than upstream (**19.9×** vs legacy) |
+| **Payload size (`dist/*.js`)** | `1,744.2 KB` | `278.6 KB` | **`87.1 KB`** + **`36.3 KB`** Studio *(lazy)* | **3.2×** smaller than upstream (**20.0×** vs legacy) |
 | **Payload build time** | Python + Pillow | `1 ms` | **`1 ms`** | Instant |
-| **Active `<style>` (`styleBytes`)** | `53,020 bytes` | `22,610 bytes` | **`21,594 bytes`** *(compact + diff cache, + `319 B` metrics)* | **59.3%** smaller vs legacy |
+| **Active `<style>` (`styleBytes`)** | `53,020 bytes` | `22,610 bytes` | **`22,203 bytes`** *(compact + diff cache, + `319 B` metrics)* | **58.1%** smaller vs legacy |
 | **Runtime `applyConfig()` latency** | — | — | **`0.22 ms`** *(20-run avg · `4` injected top DOM nodes)* | Ultra-fast sub-0.3 ms |
 | **Bundled repo media assets** | `~25 MB` | `~25 MB` | **`0 B`** | **100%** removed |
 | **Global CSS `:has()` / `:is()`** | `7` rules | `0` | **`0`** | **100%** eliminated |
