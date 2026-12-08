@@ -1,8 +1,9 @@
 use crate::Result;
 use std::path::Path;
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::{Arc, Condvar, Mutex, OnceLock};
+use std::time::Duration;
 
 #[derive(Debug, Clone, Copy)]
 pub struct MemoryStats {
@@ -546,6 +547,214 @@ pub fn is_antigravity_occluded() -> bool {
     false
 }
 
+static OCCLUSION_SIGNAL: OnceLock<(Mutex<bool>, Condvar)> = OnceLock::new();
+
+fn occlusion_signal() -> &'static (Mutex<bool>, Condvar) {
+    OCCLUSION_SIGNAL.get_or_init(|| (Mutex::new(true), Condvar::new()))
+}
+
+pub fn notify_occlusion_change() {
+    let (lock, cvar) = occlusion_signal();
+    if let Ok(mut dirty) = lock.lock() {
+        *dirty = true;
+        cvar.notify_all();
+    }
+}
+
+/// Waits up to `timeout` for a Win32 window/desktop event signaling potential occlusion change.
+/// Returns `true` if woken by an event, `false` on timeout.
+pub fn wait_occlusion_event(timeout: Duration) -> bool {
+    let (lock, cvar) = occlusion_signal();
+    let Ok(mut dirty) = lock.lock() else {
+        std::thread::sleep(timeout);
+        return false;
+    };
+    if *dirty {
+        *dirty = false;
+        return true;
+    }
+    let Ok((mut guard, _)) = cvar.wait_timeout(dirty, timeout) else {
+        return false;
+    };
+    if *guard {
+        *guard = false;
+        true
+    } else {
+        false
+    }
+}
+
+/// Event-driven Win32 window hook (0% idle CPU via `GetMessageW` + `SetWinEventHook`).
+pub struct OcclusionWatcher {
+    #[cfg(windows)]
+    thread_id: Arc<AtomicU32>,
+    #[cfg(windows)]
+    stop_flag: Arc<AtomicBool>,
+    #[cfg(windows)]
+    handle: Option<std::thread::JoinHandle<()>>,
+}
+
+impl OcclusionWatcher {
+    #[cfg(windows)]
+    pub fn start() -> Self {
+        use std::mem::zeroed;
+        use windows_sys::Win32::Foundation::HWND;
+        use windows_sys::Win32::System::Threading::GetCurrentThreadId;
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            DispatchMessageW, GetMessageW, PeekMessageW, TranslateMessage, MSG, PM_NOREMOVE,
+        };
+
+        type HWineventHook = *mut core::ffi::c_void;
+        type WinEventProc = unsafe extern "system" fn(
+            h_win_event_hook: HWineventHook,
+            event: u32,
+            hwnd: HWND,
+            id_object: i32,
+            id_child: i32,
+            id_event_thread: u32,
+            dwms_event_time: u32,
+        );
+
+        #[link(name = "user32")]
+        extern "system" {
+            fn SetWinEventHook(
+                event_min: u32,
+                event_max: u32,
+                hmod_win_event_proc: *mut core::ffi::c_void,
+                pfn_win_event_proc: WinEventProc,
+                id_process: u32,
+                id_thread: u32,
+                dw_flags: u32,
+            ) -> HWineventHook;
+            fn UnhookWinEvent(h_win_event_hook: HWineventHook) -> i32;
+        }
+
+        const WINEVENT_OUTOFCONTEXT: u32 = 0x0000;
+        const WINEVENT_SKIPOWNPROCESS: u32 = 0x0002;
+        const EVENT_SYSTEM_FOREGROUND: u32 = 0x0003;
+        const EVENT_SYSTEM_MOVESIZEEND: u32 = 0x000B;
+        const EVENT_SYSTEM_MINIMIZEEND: u32 = 0x0017;
+        const EVENT_OBJECT_CLOAKED: u32 = 0x8017;
+        const EVENT_OBJECT_UNCLOAKED: u32 = 0x8018;
+        const OBJID_WINDOW: i32 = 0;
+
+        unsafe extern "system" fn on_win_event(
+            _hook: HWineventHook,
+            _event: u32,
+            hwnd: HWND,
+            id_object: i32,
+            _id_child: i32,
+            _thread: u32,
+            _time: u32,
+        ) {
+            if !hwnd.is_null() && id_object == OBJID_WINDOW {
+                notify_occlusion_change();
+            }
+        }
+
+        let thread_id = Arc::new(AtomicU32::new(0));
+        let stop_flag = Arc::new(AtomicBool::new(false));
+        let tid_clone = Arc::clone(&thread_id);
+        let stop_clone = Arc::clone(&stop_flag);
+        let handle = std::thread::Builder::new()
+            .name("win-occ-hook".to_string())
+            .stack_size(128 * 1024)
+            .spawn(move || unsafe {
+                let mut msg: MSG = zeroed();
+                // Force creation of the thread message queue before publishing thread_id so PostThreadMessageW never races.
+                let _ = PeekMessageW(&mut msg, core::ptr::null_mut(), 0, 0, PM_NOREMOVE);
+                let tid = GetCurrentThreadId();
+                tid_clone.store(tid, Ordering::Release);
+                if stop_clone.load(Ordering::Acquire) {
+                    return;
+                }
+                let flags = WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS;
+                let hooks = [
+                    SetWinEventHook(
+                        EVENT_SYSTEM_FOREGROUND,
+                        EVENT_SYSTEM_FOREGROUND,
+                        core::ptr::null_mut(),
+                        on_win_event,
+                        0,
+                        0,
+                        flags,
+                    ),
+                    SetWinEventHook(
+                        EVENT_SYSTEM_MOVESIZEEND,
+                        EVENT_SYSTEM_MINIMIZEEND,
+                        core::ptr::null_mut(),
+                        on_win_event,
+                        0,
+                        0,
+                        flags,
+                    ),
+                    SetWinEventHook(
+                        EVENT_OBJECT_CLOAKED,
+                        EVENT_OBJECT_UNCLOAKED,
+                        core::ptr::null_mut(),
+                        on_win_event,
+                        0,
+                        0,
+                        flags,
+                    ),
+                ];
+
+                while !stop_clone.load(Ordering::Acquire)
+                    && GetMessageW(&mut msg, core::ptr::null_mut(), 0, 0) > 0
+                {
+                    TranslateMessage(&msg);
+                    DispatchMessageW(&msg);
+                }
+
+                for h in hooks {
+                    if !h.is_null() {
+                        UnhookWinEvent(h);
+                    }
+                }
+            })
+            .ok();
+
+        Self {
+            thread_id,
+            stop_flag,
+            handle,
+        }
+    }
+
+    #[cfg(not(windows))]
+    pub fn start() -> Self {
+        Self {}
+    }
+
+    #[cfg(windows)]
+    pub fn stop(&mut self) {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{PostThreadMessageW, WM_QUIT};
+        self.stop_flag.store(true, Ordering::Release);
+        for _ in 0..50 {
+            let tid = self.thread_id.load(Ordering::Acquire);
+            if tid != 0 {
+                let ok = unsafe { PostThreadMessageW(tid, WM_QUIT, 0, 0) };
+                if ok != 0 {
+                    break;
+                }
+            }
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        if let Some(h) = self.handle.take() {
+            let _ = h.join();
+        }
+    }
+
+    #[cfg(not(windows))]
+    pub fn stop(&mut self) {}
+}
+
+impl Drop for OcclusionWatcher {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -597,5 +806,13 @@ mod tests {
 
         // Fullscreen window covering Antigravity -> occluded
         assert!(is_rect_occluded(agy, &[agy]));
+    }
+
+    #[test]
+    fn occlusion_watcher_starts_notifies_and_stops_cleanly() {
+        let mut watcher = OcclusionWatcher::start();
+        notify_occlusion_change();
+        assert!(wait_occlusion_event(Duration::from_millis(200)));
+        watcher.stop();
     }
 }

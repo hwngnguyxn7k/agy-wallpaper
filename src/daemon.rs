@@ -4,7 +4,10 @@ use crate::config::{append_log, read_config, save_config_merge};
 use crate::md5::Md5;
 use crate::media::{scan_user_media, Md5Cache, MediaServer};
 use crate::paths::{read_port_info, resolve_port_file, AppPaths};
-use crate::sys::{is_antigravity_occluded, is_pid_alive, register_shutdown_flag, trim_working_set};
+use crate::sys::{
+    is_antigravity_occluded, is_pid_alive, register_shutdown_flag, trim_working_set,
+    wait_occlusion_event, OcclusionWatcher,
+};
 use crate::ws::{WsClient, WsEvent};
 use crate::Result;
 use serde_json::{json, Value};
@@ -445,6 +448,7 @@ fn run_session_loop(
                         {
                             doc_script_id = Some(ident.to_string());
                         }
+                        trim_working_set();
                     }
                     continue;
                 }
@@ -575,7 +579,10 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
         .to_path_buf();
     let mut last_studio_stamp = file_stamp(&engine_dir.join("studio.js"));
     let mut last_scan = Instant::now() - Duration::from_secs(10);
+    let mut last_occ_check = Instant::now() - Duration::from_secs(10);
+    let mut occ_dirty = true;
     let mut last_occluded = false;
+    let mut occ_watcher = OcclusionWatcher::start();
 
     trim_working_set();
 
@@ -634,7 +641,7 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
         }
 
         let has_sessions = !sessions.lock().unwrap().is_empty();
-        let scan_interval_ms = if has_sessions { 3000 } else { 1500 };
+        let scan_interval_ms = if has_sessions { 5000 } else { 1500 };
         if last_scan.elapsed() >= Duration::from_millis(scan_interval_ms) {
             last_scan = Instant::now();
             if let Some(info) = read_port_info() {
@@ -646,6 +653,7 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
                 if let Ok(targets) = fetch_targets(info.port, Duration::from_millis(1800)) {
                     let pages = filter_antigravity_pages(targets);
                     let live_ids: HashSet<String> = pages.iter().map(|p| p.id.clone()).collect();
+                    let mut sessions_changed = false;
 
                     {
                         let mut map = sessions.lock().unwrap();
@@ -657,11 +665,16 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
                         for id in stale_ids {
                             if let Some(tx) = map.remove(&id) {
                                 let _ = tx.send(SessionCmd::Close);
+                                sessions_changed = true;
                             }
                         }
                     }
 
                     for page in pages {
+                        let already_tracked = sessions.lock().unwrap().contains_key(&page.id);
+                        if !already_tracked {
+                            sessions_changed = true;
+                        }
                         spawn_session(
                             page,
                             Arc::clone(&paths),
@@ -672,6 +685,9 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
                             Arc::clone(&missing_logged),
                             opts.echo_stdout,
                         );
+                    }
+                    if sessions_changed {
+                        trim_working_set();
                     }
                 }
             } else if last_port.is_some() {
@@ -684,26 +700,31 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
 
         let has_active_sessions = !sessions.lock().unwrap().is_empty();
         if has_active_sessions {
-            let occluded = is_antigravity_occluded();
-            if occluded != last_occluded {
-                last_occluded = occluded;
-                let map = sessions.lock().unwrap();
-                for tx in map.values() {
-                    let _ = tx.send(SessionCmd::SetOccluded(occluded));
+            if occ_dirty || last_occ_check.elapsed() >= Duration::from_secs(5) {
+                occ_dirty = false;
+                last_occ_check = Instant::now();
+                let occluded = is_antigravity_occluded();
+                if occluded != last_occluded {
+                    last_occluded = occluded;
+                    let map = sessions.lock().unwrap();
+                    for tx in map.values() {
+                        let _ = tx.send(SessionCmd::SetOccluded(occluded));
+                    }
+                    trim_working_set();
                 }
             }
         } else {
             last_occluded = false;
         }
 
-        let sleep_ms = if opts.watch_themes {
+        let wait_ms = if opts.watch_themes {
             250
-        } else if has_active_sessions {
-            500
         } else {
-            1000
+            1500
         };
-        thread::sleep(Duration::from_millis(sleep_ms));
+        if wait_occlusion_event(Duration::from_millis(wait_ms)) {
+            occ_dirty = true;
+        }
     }
 
     append_log(
@@ -711,6 +732,7 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
         "Shutting down Rust daemon.",
         opts.echo_stdout,
     );
+    occ_watcher.stop();
     close_all_sessions(&sessions);
     media_srv.stop();
     Ok(())
