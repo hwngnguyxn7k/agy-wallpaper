@@ -70,35 +70,11 @@
       .trim();
   }
 
-  const CHECK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
-
-  const INPUT_STYLES = {
-    default: {
-      label: { en: 'Default', vi: 'Mặc định' },
-      desc: { en: 'Clean native-style composer frame', vi: 'Khung nhập gọn gàng theo kiểu mặc định' }
-    },
-    glass: {
-      label: { en: 'Glass', vi: 'Kính trong' },
-      desc: { en: 'Translucent glass composer showing more background', vi: 'Khung kính mờ thoáng để lộ nền rõ hơn' }
-    },
-    liquid_glass: {
-      label: { en: 'Liquid Glass', vi: 'Liquid Glass' },
-      desc: { en: 'Luminous sheer glass with specular highlight rim', vi: 'Kính trong suốt ánh nổi với viền phản sáng mềm' }
-    }
-  };
+  const INPUT_STYLES = { default: 1, glass: 1, liquid_glass: 1 };
 
   function clampInt(val, min, max, fallback) {
     const n = parseInt(val, 10);
     return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
-  }
-
-  function escapeHtml(str) {
-    return String(str || '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
   }
 
   function detectUiLang() {
@@ -132,12 +108,6 @@
       }
     }
     return s;
-  }
-
-  function isSameMediaUrl(a, b) {
-    const ka = canonicalMediaKey(a);
-    const kb = canonicalMediaKey(b);
-    return Boolean(ka && kb && ka === kb);
   }
 
   function deriveMediaName(urlOrName, fallback = 'Custom Media') {
@@ -258,46 +228,6 @@
     return Array.from(byKey.values()).sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
   }
 
-  function upsertSavedMedia(kind, item) {
-    if (!item || !item.url) return getMediaLibrary(kind);
-    const meta = mediaKindMeta(kind);
-    const current = getMediaLibrary(kind);
-    const key = canonicalMediaKey(item.url);
-    const filtered = current.filter((it) => canonicalMediaKey(it.url) !== key);
-    const nextItem = {
-      url: item.url,
-      name: (item.name && String(item.name).trim()) || deriveMediaName(item.url, meta.fallbackLabel),
-      size: Number.isFinite(Number(item.size)) ? Number(item.size) : 0,
-      addedAt: item.addedAt || Date.now()
-    };
-    const next = [nextItem, ...filtered];
-    try {
-      localStorage.setItem(meta.storageKey, JSON.stringify(next));
-    } catch (e) {}
-    if (window.__AGY_WP_USER_MEDIA__ && key.startsWith('user_media/')) {
-      const arr = Array.isArray(window.__AGY_WP_USER_MEDIA__[meta.bucket]) ? window.__AGY_WP_USER_MEDIA__[meta.bucket] : [];
-      window.__AGY_WP_USER_MEDIA__[meta.bucket] = [nextItem, ...arr.filter((it) => canonicalMediaKey(it.url) !== key)];
-    }
-    invalidateStateCache();
-    return next;
-  }
-
-  function removeSavedMediaFromStore(kind, url) {
-    const meta = mediaKindMeta(kind);
-    const key = canonicalMediaKey(url);
-    const next = getMediaLibrary(kind).filter((it) => canonicalMediaKey(it.url) !== key);
-    try {
-      localStorage.setItem(meta.storageKey, JSON.stringify(next));
-    } catch (e) {}
-    if (window.__AGY_WP_USER_MEDIA__ && Array.isArray(window.__AGY_WP_USER_MEDIA__[meta.bucket])) {
-      window.__AGY_WP_USER_MEDIA__[meta.bucket] = window.__AGY_WP_USER_MEDIA__[meta.bucket].filter(
-        (it) => canonicalMediaKey(it.url) !== key
-      );
-    }
-    invalidateStateCache();
-    return next;
-  }
-
   function invalidateStateCache() {
     window.__AGY_WP_STATE_CACHE__ = null;
   }
@@ -370,10 +300,6 @@
     if (/^(https?:|data:|blob:|file:)/i.test(s)) return s;
     const cleanRel = s.replace(/^\.\//, '').replace(/^\/+/, '');
     return base ? `${base}/${cleanRel}` : `./${cleanRel}`;
-  }
-
-  function sanitizeCssUrl(u) {
-    return String(u || '').replace(/["\\()\r\n]/g, (ch) => encodeURIComponent(ch));
   }
 
   const MAX_BLOB_CACHE = 16;
@@ -952,6 +878,75 @@
     }
   }
 
+  function applyMediaSliderStyles(videoEl, imgEl, blurVeilEl, scrimEl, isVideoMode, mainTheme, overlayRgb, darknessAlpha, chatBlurPct) {
+    const blurRatio = Math.max(0, Math.min(1, chatBlurPct / 100));
+    const blurPx = Number((blurRatio * 16).toFixed(2));
+    const blurScale = blurRatio > 0 ? Number((1 + blurRatio * 0.06).toFixed(4)) : 1;
+    const frostAlpha = isVideoMode ? Number((blurRatio * (mainTheme.isLight ? 0.44 : 0.34)).toFixed(3)) : 0;
+    if (scrimEl) {
+      const bg = darknessAlpha > 0 && frostAlpha > 0
+        ? `linear-gradient(rgba(0,0,0,${darknessAlpha}),rgba(0,0,0,${darknessAlpha})),rgba(${overlayRgb},${frostAlpha})`
+        : darknessAlpha > 0
+        ? `rgba(0,0,0,${darknessAlpha})`
+        : frostAlpha > 0
+        ? `rgba(${overlayRgb},${frostAlpha})`
+        : 'transparent';
+      scrimEl.style.background = bg;
+      scrimEl.style.opacity = bg === 'transparent' ? '0' : '1';
+    }
+    if (isVideoMode) {
+      if (blurVeilEl) blurVeilEl.style.opacity = '0';
+      if (videoEl) {
+        videoEl.style.transform = `scale(${blurScale}) translateZ(0)`;
+        videoEl.style.filter = blurPx > 0 ? `blur(${blurPx}px)` : 'none';
+      }
+    } else {
+      if (imgEl) {
+        imgEl.style.transform = 'none';
+        imgEl.style.filter = 'none';
+      }
+      if (blurVeilEl) blurVeilEl.style.opacity = String(blurRatio);
+    }
+  }
+
+  function updateSlidersFast(patch = {}) {
+    const prev = getState();
+    const st = { ...prev };
+    if (patch.brightness !== undefined) st.brightness = clampInt(patch.brightness, 0, 100, prev.brightness);
+    if (patch.chatBlur !== undefined) st.chatBlur = clampInt(patch.chatBlur, 0, 100, prev.chatBlur);
+    window.__AGY_WP_STATE_CACHE__ = st;
+    try {
+      if (st.brightness !== prev.brightness) localStorage.setItem(STORAGE_BRIGHTNESS, String(st.brightness));
+      if (st.chatBlur !== prev.chatBlur) localStorage.setItem(STORAGE_CHAT_BLUR, String(st.chatBlur));
+    } catch (e) {}
+    persistConfig(st, true);
+    if (!st.modEnabled) return;
+    const mainTheme = getEffectiveTheme(st);
+    const baseTheme = THEMES[st.themeName] || THEMES[DEFAULT_THEME_KEY];
+    const hasCustomMedia = Boolean((st.wpMode === 'video' && (st.customVideo || baseTheme.wallpaperVideo)) || (st.wpMode !== 'video' && (st.customWp || baseTheme.wallpaper)));
+    const isVideoMode = Boolean(st.wpMode === 'video' && (st.customVideo || baseTheme.wallpaperVideo));
+    const darknessAlpha = Number(((100 - st.brightness) / 100).toFixed(3));
+    const overlayRgb = mainTheme.overlayRgb || '8, 10, 18';
+    const chatFrostAlpha = Number(((st.chatBlur / 100) * (mainTheme.isLight ? 0.44 : 0.34)).toFixed(3));
+    const ms = getMetricsState();
+    ms.darknessAlpha = darknessAlpha;
+    ms.chatFrost = (!hasCustomMedia && chatFrostAlpha > 0) ? `rgba(${overlayRgb}, ${chatFrostAlpha})` : '';
+    flushMetricsStyle();
+    if (hasCustomMedia) {
+      applyMediaSliderStyles(
+        document.getElementById('agy-wp-video'),
+        document.getElementById('agy-wp-img'),
+        document.getElementById('agy-wp-blur-veil'),
+        document.getElementById('agy-wp-scrim'),
+        isVideoMode,
+        mainTheme,
+        overlayRgb,
+        darknessAlpha,
+        st.chatBlur
+      );
+    }
+  }
+
   function syncMediaLayer(st, mainTheme, wpImageUrl, wpVideoUrl, isVideoMode, overlayRgb, darknessAlpha, chatBlurPct, deferMs = 0) {
     const chatBody = findChatBody();
     let layer = document.getElementById('agy-wp-bg');
@@ -990,24 +985,9 @@
       blurVeilEl.style.cssText = veilCss;
       layer.insertBefore(blurVeilEl, scrimEl);
     }
-    const blurRatio = Math.max(0, Math.min(1, chatBlurPct / 100));
-    const blurPx = Number((blurRatio * 16).toFixed(2));
-    const blurScale = blurRatio > 0 ? Number((1 + blurRatio * 0.06).toFixed(4)) : 1;
-    const frostAlpha = isVideoMode ? Number((blurRatio * (mainTheme.isLight ? 0.44 : 0.34)).toFixed(3)) : 0;
-    if (scrimEl) {
-      const bg = darknessAlpha > 0 && frostAlpha > 0
-        ? `linear-gradient(rgba(0,0,0,${darknessAlpha}),rgba(0,0,0,${darknessAlpha})),rgba(${overlayRgb},${frostAlpha})`
-        : darknessAlpha > 0
-        ? `rgba(0,0,0,${darknessAlpha})`
-        : frostAlpha > 0
-        ? `rgba(${overlayRgb},${frostAlpha})`
-        : 'transparent';
-      scrimEl.style.background = bg;
-      scrimEl.style.opacity = bg === 'transparent' ? '0' : '1';
-    }
+    applyMediaSliderStyles(videoEl, imgEl, blurVeilEl, scrimEl, isVideoMode, mainTheme, overlayRgb, darknessAlpha, chatBlurPct);
 
     if (isVideoMode && wpVideoUrl) {
-      if (blurVeilEl) blurVeilEl.style.opacity = '0';
       if (imgEl) {
         imgEl.style.display = 'none';
         imgEl.style.opacity = '0';
@@ -1016,9 +996,20 @@
       videoEl.removeAttribute('autoplay');
       videoEl.disablePictureInPicture = true;
       videoEl.disableRemotePlayback = true;
-      videoEl.style.transform = blurScale > 1 ? `scale(${blurScale})` : 'none';
-      videoEl.style.filter = blurPx > 0 ? `blur(${blurPx}px)` : 'none';
       videoEl.style.display = 'block';
+      if (!videoEl.dataset.agyWpRecoveryBound) {
+        videoEl.dataset.agyWpRecoveryBound = '1';
+        const nudgePlay = () => {
+          if (videoEl.dataset.agyWpPausedByIdle || videoEl.ended) return;
+          setTimeout(() => {
+            if (shouldPlayVideo() && !videoEl.dataset.agyWpPausedByIdle && videoEl.paused && videoEl.getAttribute('data-src')) {
+              videoEl.play().catch(() => {});
+            }
+          }, 120);
+        };
+        videoEl.addEventListener('pause', nudgePlay);
+        videoEl.addEventListener('stalled', nudgePlay);
+      }
       if (!/^(?:data|blob|file):/i.test(wpVideoUrl)) {
         videoEl.crossOrigin = 'anonymous';
       } else {
@@ -1073,10 +1064,7 @@
 
     releaseVideoDecoder(videoEl);
     if (imgEl && wpImageUrl) {
-      imgEl.style.transform = 'none';
-      imgEl.style.filter = 'none';
       imgEl.style.display = 'block';
-      if (blurVeilEl) blurVeilEl.style.opacity = String(blurRatio);
       if (!/^(?:data|blob|file):/i.test(wpImageUrl)) {
         imgEl.crossOrigin = 'anonymous';
       } else {
@@ -1225,94 +1213,21 @@ ${mb}.agy-wp-closing ${md}{transform:translateY(8px) scale(.98);opacity:0}
     flushMetricsStyle();
 
     const ptGuard = ':not([data-agy-management-page]):not([data-agy-powertools-root])';
-
-    const chatBodyCss = `
-      .agy-shell [data-main-content-body="true"]${ptGuard} {
-        position: relative !important;
-        overflow: hidden !important;
-        margin: 0 !important;
-        border-radius: 0 !important;
-        background: var(--agy-wp-chat-frost, transparent) !important;
-        background-image: none !important;
-        backdrop-filter: none !important;
-        transition: background-color 0.2s ease !important;
-      }
-      .agy-shell [data-main-content-body="true"]${ptGuard} > :not(#agy-wp-bg) {
-        position: relative;
-        z-index: 1;
-      }
-      #agy-wp-bg {
-        display: block !important;
-        position: absolute !important;
-        inset: 0 !important;
-        width: 100% !important;
-        height: 100% !important;
-        z-index: 0 !important;
-        pointer-events: none !important;
-        overflow: hidden !important;
-        contain: strict !important;
-        margin: 0 !important;
-        padding: 0 !important;
-      }
-      #agy-wp-bg.agy-wp-hidden {
-        display: none !important;
-      }
-    `;
-
+    const mc = `.agy-shell [data-main-content-body="true"]${ptGuard}`;
     const trans = 'background:transparent!important;background-color:transparent!important;background-image:none!important;';
     const hSel = 'body[data-has-browser-hole="true"] .agy-shell[data-agy-wp-hole-active="1"]';
+    const nh = ':not([data-has-browser-hole="true"])';
     const wpCss = `
-      .agy-shell {
-        position: relative !important;
-        isolation: isolate !important;
-        background-image: ${fallbackPureBg} !important;
-        background-size: cover !important;
-        background-position: center center !important;
-        background-repeat: no-repeat !important;
-        image-rendering: auto !important;
-      }
-      .agy-sheet${ptGuard},
-      .agy-inset-shell${ptGuard},
-      .browser-hole-opaque${ptGuard},
-      [data-side-panel-body="true"]${ptGuard},
-      [class*="agy-inset-shell"]${ptGuard},
-      [class*="--shell-canvas"]${ptGuard},
-      .agy-shell div.absolute.bottom-0.pointer-events-none,
-      .agy-shell [class*="z-50"] .pointer-events-none.right-full,
-      .agy-shell .bg-background${ptGuard}:not([data-selected="true"]):not([data-testid="new-conversation-button"]):not(.settings-modal-container):not(.settings-modal-container *):not(#agy-wp-modal-backdrop *):not([data-agy-management-page] *):not([data-agy-powertools-root] *) {
-        ${trans}
-      }
-      ${chatBodyCss}
-      ${hSel}::before {
-        content: "";
-        position: absolute;
-        inset: 0;
-        z-index: -1;
-        pointer-events: none;
-        background-image: var(--agy-wp-chrome-dark, none), var(--agy-wp-ambient-bg, ${fallbackPureBg});
-        background-size: cover;
-        background-position: center center;
-        background-repeat: no-repeat;
-        clip-path: var(--agy-wp-hole-clip, none);
-        will-change: transform;
-      }
-      ${hSel} > :not([data-has-browser-hole="true"]):not([data-browser-hole]:not([data-browser-hole="false"])):not(.settings-modal-container),
-      ${hSel} .browser-hole-opaque:not([data-has-browser-hole="true"]),
-      ${hSel} [data-pane-id]:not([data-has-browser-hole="true"]),
-      ${hSel} [data-tiling-pane]:not([data-has-browser-hole="true"]),
-      ${hSel} [data-main-content-header]:not([data-has-browser-hole="true"]),
-      ${hSel} [data-side-panel-strip]:not([data-has-browser-hole="true"]) {
-        ${trans}
-      }
-      ${hSel} [data-main-content-body]:not([data-has-browser-hole="true"]),
-      ${hSel} [data-side-panel-body]:not([data-has-browser-hole="true"]) {
-        box-shadow: none !important;
-      }
-      ${hSel} [data-split-sash] {
-        background: rgba(56, 189, 248, 0.14) !important;
-        background-image: none !important;
-      }
-    `;
+.agy-shell{position:relative!important;isolation:isolate!important;background-image:${fallbackPureBg}!important;background-size:cover!important;background-position:center center!important;background-repeat:no-repeat!important;image-rendering:auto!important}
+.agy-sheet${ptGuard},.agy-inset-shell${ptGuard},.browser-hole-opaque${ptGuard},[data-side-panel-body="true"]${ptGuard},[class*="agy-inset-shell"]${ptGuard},[class*="--shell-canvas"]${ptGuard},.agy-shell div.absolute.bottom-0.pointer-events-none,.agy-shell [class*="z-50"] .pointer-events-none.right-full,.agy-shell .bg-background${ptGuard}:not([data-selected="true"]):not([data-testid="new-conversation-button"]):not(.settings-modal-container):not(.settings-modal-container *):not(#agy-wp-modal-backdrop *):not([data-agy-management-page] *):not([data-agy-powertools-root] *){${trans}}
+${mc}{position:relative!important;overflow:hidden!important;margin:0!important;border-radius:0!important;background:var(--agy-wp-chat-frost,transparent)!important;background-image:none!important;backdrop-filter:none!important;transition:background-color .2s ease!important}
+${mc} > :not(#agy-wp-bg){position:relative;z-index:1}
+#agy-wp-bg{display:block!important;position:absolute!important;inset:0!important;width:100%!important;height:100%!important;z-index:0!important;pointer-events:none!important;overflow:hidden!important;contain:strict!important;margin:0!important;padding:0!important}
+#agy-wp-bg.agy-wp-hidden{display:none!important}
+${hSel}::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background-image:var(--agy-wp-chrome-dark,none),var(--agy-wp-ambient-bg,${fallbackPureBg});background-size:cover;background-position:center center;background-repeat:no-repeat;clip-path:var(--agy-wp-hole-clip,none);will-change:transform}
+${hSel} > ${nh}:not([data-browser-hole]:not([data-browser-hole="false"])):not(.settings-modal-container),${hSel} .browser-hole-opaque${nh},${hSel} [data-pane-id]${nh},${hSel} [data-tiling-pane]${nh},${hSel} [data-main-content-header]${nh},${hSel} [data-side-panel-strip]${nh}{${trans}}
+${hSel} [data-main-content-body]${nh},${hSel} [data-side-panel-body]${nh}{box-shadow:none!important}
+${hSel} [data-split-sash]{background:rgba(56,189,248,.14)!important;background-image:none!important}`;
 
     const isLiquidGlass = st.inputStyle === 'liquid_glass';
     const isDefaultInput = st.inputStyle === 'default';
@@ -1405,12 +1320,7 @@ ${ar} table{width:100%!important;min-width:100%!important;max-width:none!importa
 ${ar} th,${ar} td{max-width:none!important;white-space:normal!important;word-break:normal!important;overflow-wrap:break-word!important;padding:8px 12px!important}
 ${ar} td .inline-pill-wrap,${ar} th .inline-pill-wrap{min-width:0!important}
       ${isLight ? `
-      .agy-shell [data-main-content-body="true"]${ptGuard},
-      ${ar} p, ${ar} li, ${ar} span, ${ar} code,
-      ${ar} h1, ${ar} h2, ${ar} h3, ${ar} h4,
-      ${ar} strong, ${ar} td, ${ar} th {
-        color: ${uiInk};
-      }
+      ${ar} p,${ar} li,${ar} span,${ar} code,${ar} h1,${ar} h2,${ar} h3,${ar} h4,${ar} strong,${ar} td,${ar} th{color:${uiInk}}
       ` : ''}
       .agy-shell [data-main-content-body="true"]${ptGuard} h1,
       .agy-shell [data-main-content-body="true"]${ptGuard} h2 {
@@ -1455,6 +1365,7 @@ ${tbBar} button.border{background:${isLight ? 'rgba(255,255,255,.56)' : 'rgba(6,
     const ubM = '[data-testid="user-message-bubble"]';
     const ubBg = isLight ? 'rgba(219,234,254,.74)' : 'rgba(25,38,64,.68)';
     const ubInk = isLight ? '#0f172a' : '#f8fafc';
+    const ml = '.surface-composer [role="listbox"]';
     const pillS = (sfx) => [
       `.surface-composer [data-testid="project-selector-trigger"]${sfx}`,
       `.surface-composer [data-testid="branch-pill-trigger"]${sfx}`,
@@ -1482,7 +1393,7 @@ ${ubP} body[data-agy-theme] ${ubS} ${ubM},${ubP} ${ubS} ${ubM},body[data-agy-the
 ${ubP}[data-agy-bubble-fg] body[data-agy-theme] ${ubS} ${ubM},${ubP}[data-agy-bubble-fg] body[data-agy-theme] ${ubS} ${ubM} *,body[data-agy-theme] .agy-shell .agy-user-bubble *,.agy-shell ${ubM} *{color:${ubInk}!important}
 .surface-composer{background:${inputOuterBorder}!important;border-radius:${isLiquidGlass ? '20px' : '16px'}!important;padding:1.5px!important;box-shadow:${inputOuterShadow}!important;position:relative!important}
 ${sc}{background:${inputCardBg}!important;backdrop-filter:none!important;border-radius:${isLiquidGlass ? '18.5px' : '14.5px'}!important;border:${inputInnerBorder}!important;box-shadow:${inputInnerShadow}!important;${isLight ? '--foreground:#0f172a;--secondary-foreground:#1e293b;--muted-foreground:#334155;--secondary:rgba(15,23,42,.08);--success:#15803d;--warning:#b45309;color:#0f172a!important;caret-color:#0f172a!important;' : ''}}
-${isLight ? `${sc} [contenteditable],${sc} textarea,${sc} input{color:#0f172a!important;caret-color:#0f172a!important}${sc} p.pointer-events-none{color:#475569!important;opacity:.86!important}${sc} .text-secondary-foreground:not([style*="color"]),${sc} .text-muted-foreground:not([style*="color"]),${sc} button:not(.bg-foreground):not([style*="color"]){color:#1e293b!important}.surface-composer ${sc} .bg-foreground{background-color:#0f172a!important;color:#f8fafc!important}.surface-composer ${sc} .bg-foreground button,.surface-composer ${sc} .bg-foreground svg{color:#f8fafc!important}${sc} .opacity-50{opacity:.72!important}` : ''}
+${isLight ? `${sc} [contenteditable],${sc} textarea,${sc} input{color:#0f172a!important;caret-color:#0f172a!important}${sc} p.pointer-events-none{color:#475569!important;opacity:.86!important}${sc} .text-secondary-foreground:not([style*="color"]),${sc} .text-muted-foreground:not([style*="color"]),${sc} button:not(.bg-foreground):not([style*="color"]){color:#1e293b!important}.surface-composer ${sc} .bg-foreground{background-color:#0f172a!important;color:#f8fafc!important}.surface-composer ${sc} .bg-foreground button,.surface-composer ${sc} .bg-foreground svg{color:#f8fafc!important}${sc} .opacity-50{opacity:.72!important}${ml}{--foreground:#0f172a;--secondary-foreground:#1e293b;--muted-foreground:#475569;--card:rgba(255,255,255,.95);--secondary:rgba(15,23,42,.08);--accent:rgba(15,23,42,.08);--border:rgba(15,23,42,.14);background:rgba(255,255,255,.95)!important;border-color:rgba(15,23,42,.14)!important;color:#0f172a!important;box-shadow:0 12px 32px rgba(15,23,42,.14)!important}${ml} [role="option"]{color:#0f172a!important}${ml} [role="option"][aria-selected="true"]{background:rgba(15,23,42,.08)!important}${ml} .text-muted-foreground{color:#475569!important}` : ''}
 ${pillS('')}{background:${pillBg}!important;color:${pillText}!important;border:1px solid ${pillBorder}!important;border-radius:9999px!important;font-weight:500!important;box-shadow:0 1px 6px rgba(0,0,0,.22)!important;margin:1px 2px!important;transition:background-color .15s ease,border-color .15s ease!important}
 ${pillS(':hover')}{background:${pillHoverBg}!important;border-color:${mainTheme.borderColor}!important;color:${pillText}!important}
 ${pillS(' *')}{color:${pillText}!important}
@@ -1934,21 +1845,17 @@ ${sharedStudioAndBtnCss}`);
     STORAGE_SAVED_VIDEOS,
     STORAGE_LANG,
     STORAGE_AUTO_COLOR,
-    CHECK_SVG,
-    INPUT_STYLES,
-    escapeHtml,
-    detectUiLang,
     canonicalMediaKey,
-    isSameMediaUrl,
     deriveMediaName,
+    mediaKindMeta,
     getMediaLibrary,
-    upsertSavedMedia,
-    removeSavedMediaFromStore,
+    invalidateStateCache,
     getState,
     getEffectiveTheme,
     resolveMediaUrl,
-    sanitizeCssUrl,
-    applyConfig
+    applyConfig,
+    updateSlidersFast,
+    syncVideoPlaybackState
   };
 
   invalidateStateCache();

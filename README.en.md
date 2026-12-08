@@ -70,8 +70,8 @@ Measured live on Windows against an Antigravity window playing a `1080p` video w
 | :--- | :--- | :--- | :--- |
 | **Daemon Working Set RAM** | `63.06 MB` | `1.62 – 1.64 MB` | **`0.34 – 0.78 MB`** |
 | **Daemon idle CPU** | — | — | **`0.000%`** *(Win32 `SetWinEventHook`)* |
-| **Payload (`dist/*.js`)** | `1,744.2 KB` | `278.6 KB` | **`87.1 KB`** + **`36.3 KB`** Studio *(lazy)* |
-| **Active `<style>`** | `53,020 B` | `22,610 B` | **`22,059 B`** *(`0` slider reparses)* |
+| **Payload (`dist/*.js`)** | `1,744.2 KB` | `278.6 KB` | **`86.9 KB`** + **`44.2 KB`** Studio *(lazy)* |
+| **Active `<style>`** | `53,020 B` | `22,610 B` | **`22,024 B`** *(`0` slider reparses)* |
 | **UI Framerate / Slider Drag** | — | — | **`143.3 FPS`** (`0` jank) · **`0.345 ms`** |
 | **Live `backdrop-filter: blur()` & `:has()`** | `1` / `7` | `0` / `0` | **`0` / `0`** |
 

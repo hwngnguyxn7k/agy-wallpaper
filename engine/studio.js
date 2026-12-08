@@ -13,21 +13,90 @@ window.__AGY_WP_LAZY_STUDIO__ = function(ctx) {
     STORAGE_CUSTOM_WP,
     STORAGE_CUSTOM_VIDEO,
     STORAGE_AUTO_COLOR,
-    CHECK_SVG,
-    INPUT_STYLES,
-    escapeHtml,
     canonicalMediaKey,
-    isSameMediaUrl,
     deriveMediaName,
+    mediaKindMeta,
     getMediaLibrary,
-    upsertSavedMedia,
-    removeSavedMediaFromStore,
+    invalidateStateCache,
     getState,
     getEffectiveTheme,
     resolveMediaUrl,
-    sanitizeCssUrl,
-    applyConfig
+    applyConfig,
+    updateSlidersFast,
+    syncVideoPlaybackState
   } = ctx;
+
+  const CHECK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function sanitizeCssUrl(u) {
+    return String(u || '').replace(/["\\()\r\n]/g, (ch) => encodeURIComponent(ch));
+  }
+
+  function isSameMediaUrl(a, b) {
+    const ka = canonicalMediaKey(a);
+    const kb = canonicalMediaKey(b);
+    return Boolean(ka && kb && ka === kb);
+  }
+
+  function upsertSavedMedia(kind, item) {
+    if (!item || !item.url) return getMediaLibrary(kind);
+    const meta = mediaKindMeta(kind);
+    const current = getMediaLibrary(kind);
+    const key = canonicalMediaKey(item.url);
+    const filtered = current.filter((it) => canonicalMediaKey(it.url) !== key);
+    const nextItem = {
+      url: item.url,
+      name: (item.name && String(item.name).trim()) || deriveMediaName(item.url, meta.fallbackLabel),
+      size: Number.isFinite(Number(item.size)) ? Number(item.size) : 0,
+      addedAt: item.addedAt || Date.now()
+    };
+    const next = [nextItem, ...filtered];
+    try { localStorage.setItem(meta.storageKey, JSON.stringify(next)); } catch (e) {}
+    if (window.__AGY_WP_USER_MEDIA__ && key.startsWith('user_media/')) {
+      const arr = Array.isArray(window.__AGY_WP_USER_MEDIA__[meta.bucket]) ? window.__AGY_WP_USER_MEDIA__[meta.bucket] : [];
+      window.__AGY_WP_USER_MEDIA__[meta.bucket] = [nextItem, ...arr.filter((it) => canonicalMediaKey(it.url) !== key)];
+    }
+    invalidateStateCache();
+    return next;
+  }
+
+  function removeSavedMediaFromStore(kind, url) {
+    const meta = mediaKindMeta(kind);
+    const key = canonicalMediaKey(url);
+    const next = getMediaLibrary(kind).filter((it) => canonicalMediaKey(it.url) !== key);
+    try { localStorage.setItem(meta.storageKey, JSON.stringify(next)); } catch (e) {}
+    if (window.__AGY_WP_USER_MEDIA__ && Array.isArray(window.__AGY_WP_USER_MEDIA__[meta.bucket])) {
+      window.__AGY_WP_USER_MEDIA__[meta.bucket] = window.__AGY_WP_USER_MEDIA__[meta.bucket].filter(
+        (it) => canonicalMediaKey(it.url) !== key
+      );
+    }
+    invalidateStateCache();
+    return next;
+  }
+
+  const INPUT_STYLES = {
+    default: {
+      label: { en: 'Default', vi: 'Mặc định' },
+      desc: { en: 'Clean native-style composer frame', vi: 'Khung nhập gọn gàng theo kiểu mặc định' }
+    },
+    glass: {
+      label: { en: 'Glass', vi: 'Kính trong' },
+      desc: { en: 'Translucent glass composer showing more background', vi: 'Khung kính mờ thoáng để lộ nền rõ hơn' }
+    },
+    liquid_glass: {
+      label: { en: 'Liquid Glass', vi: 'Liquid Glass' },
+      desc: { en: 'Luminous sheer glass with specular highlight rim', vi: 'Kính trong suốt ánh nổi với viền phản sáng mềm' }
+    }
+  };
 
   const I18N = {
     en: {
@@ -209,8 +278,135 @@ window.__AGY_WP_LAZY_STUDIO__ = function(ctx) {
     return null;
   }
 
+  function releasePreviewVideo(vid) {
+    if (!vid) return;
+    try {
+      vid.pause();
+      vid.removeAttribute('src');
+      vid.load();
+    } catch (e) {}
+    if (vid.parentNode) vid.remove();
+  }
+
+  function releaseAllStudioPreviews(root) {
+    if (!root) return;
+    root.querySelectorAll('video.agy-wp-vid-thumb').forEach(releasePreviewVideo);
+  }
+
+  function getVideoThumbCache() {
+    return window.__AGY_WP_VID_THUMBS__ instanceof Map
+      ? window.__AGY_WP_VID_THUMBS__
+      : (window.__AGY_WP_VID_THUMBS__ = new Map());
+  }
+
+  function captureLiveVideoThumb(resolvedUrl) {
+    const liveVid = document.getElementById('agy-wp-video');
+    if (!liveVid || liveVid.readyState < 2 || liveVid.getAttribute('data-src') !== resolvedUrl) return '';
+    try {
+      const w = 240;
+      const h = Math.max(96, Math.round(w * ((liveVid.videoHeight || 1080) / Math.max(1, liveVid.videoWidth || 1920))));
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const g = c.getContext('2d');
+      if (!g) return '';
+      g.drawImage(liveVid, 0, 0, w, h);
+      const dataUrl = c.toDataURL('image/webp', 0.78);
+      c.width = 0; c.height = 0;
+      return dataUrl;
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function queueVideoThumbExtract(resolvedUrl, slotEl) {
+    const cache = getVideoThumbCache();
+    if (cache.has(resolvedUrl)) {
+      if (slotEl && slotEl.isConnected) {
+        slotEl.style.backgroundImage = `linear-gradient(180deg,rgba(0,0,0,0.10) 0%,rgba(10,12,18,0.22) 44%,rgba(10,12,18,0.90) 100%),url('${sanitizeCssUrl(cache.get(resolvedUrl))}')`;
+      }
+      return;
+    }
+    const fromLive = (window.__AGY_WP_VIDEO_FRAME_SRC__ === resolvedUrl && window.__AGY_WP_VIDEO_FRAME__)
+      || captureLiveVideoThumb(resolvedUrl);
+    if (fromLive) {
+      cache.set(resolvedUrl, fromLive);
+      if (slotEl && slotEl.isConnected) {
+        slotEl.style.backgroundImage = `linear-gradient(180deg,rgba(0,0,0,0.10) 0%,rgba(10,12,18,0.22) 44%,rgba(10,12,18,0.90) 100%),url('${sanitizeCssUrl(fromLive)}')`;
+      }
+      return;
+    }
+    const q = window.__AGY_WP_THUMB_QUEUE__ || (window.__AGY_WP_THUMB_QUEUE__ = []);
+    q.push({ url: resolvedUrl, slot: slotEl });
+    if (window.__AGY_WP_THUMB_BUSY__) return;
+    const next = () => {
+      const item = q.shift();
+      if (!item) {
+        window.__AGY_WP_THUMB_BUSY__ = false;
+        return;
+      }
+      window.__AGY_WP_THUMB_BUSY__ = true;
+      if (cache.has(item.url)) {
+        if (item.slot && item.slot.isConnected) {
+          item.slot.style.backgroundImage = `linear-gradient(180deg,rgba(0,0,0,0.10) 0%,rgba(10,12,18,0.22) 44%,rgba(10,12,18,0.90) 100%),url('${sanitizeCssUrl(cache.get(item.url))}')`;
+        }
+        next();
+        return;
+      }
+      const v = document.createElement('video');
+      v.muted = true;
+      v.playsInline = true;
+      v.preload = 'metadata';
+      if (!/^(?:data|blob|file):/i.test(item.url)) v.crossOrigin = 'anonymous';
+      let done = false;
+      const finish = (thumb) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        if (thumb) {
+          cache.set(item.url, thumb);
+          if (item.slot && item.slot.isConnected) {
+            item.slot.style.backgroundImage = `linear-gradient(180deg,rgba(0,0,0,0.10) 0%,rgba(10,12,18,0.22) 44%,rgba(10,12,18,0.90) 100%),url('${sanitizeCssUrl(thumb)}')`;
+          }
+        }
+        releasePreviewVideo(v);
+        setTimeout(next, 24);
+      };
+      const timer = setTimeout(() => finish(''), 2500);
+      v.onloadeddata = () => {
+        try {
+          if (v.duration && v.duration > 0.6) {
+            v.currentTime = 0.5;
+            return;
+          }
+        } catch (e) {}
+        v.onseeked();
+      };
+      v.onseeked = () => {
+        try {
+          const w = 240;
+          const h = Math.max(96, Math.round(w * ((v.videoHeight || 1080) / Math.max(1, v.videoWidth || 1920))));
+          const c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          const g = c.getContext('2d');
+          if (g) {
+            g.drawImage(v, 0, 0, w, h);
+            const dataUrl = c.toDataURL('image/webp', 0.78);
+            c.width = 0; c.height = 0;
+            finish(dataUrl);
+            return;
+          }
+        } catch (e) {}
+        finish('');
+      };
+      v.onerror = () => finish('');
+      v.src = item.url;
+    };
+    next();
+  }
+
   function closeModal(backdrop) {
     if (!backdrop || backdrop.style.display === 'none' || backdrop.classList.contains('agy-wp-closing')) return;
+    releaseAllStudioPreviews(backdrop);
     backdrop.classList.remove('agy-wp-open');
     backdrop.classList.add('agy-wp-closing');
     setTimeout(() => {
@@ -218,6 +414,7 @@ window.__AGY_WP_LAZY_STUDIO__ = function(ctx) {
         backdrop.classList.remove('agy-wp-closing');
         backdrop.style.display = 'none';
       }
+      if (typeof syncVideoPlaybackState === 'function') syncVideoPlaybackState();
     }, 170);
   }
 
@@ -451,15 +648,29 @@ window.__AGY_WP_LAZY_STUDIO__ = function(ctx) {
     const autoColorBtn = container.querySelector('#agy-wp-auto-color-btn');
     const dialogEl = document.getElementById('agy-wp-modal-dialog');
 
+    let sliderRaf = 0;
+    let pendingSliderPatch = null;
+    const flushSliderPatch = () => {
+      sliderRaf = 0;
+      const p = pendingSliderPatch;
+      pendingSliderPatch = null;
+      if (!p) return;
+      if (typeof updateSlidersFast === 'function') updateSlidersFast(p);
+      else applyConfig(p, { debounceSave: true });
+    };
+    const scheduleSlider = (patch) => {
+      pendingSliderPatch = pendingSliderPatch ? { ...pendingSliderPatch, ...patch } : patch;
+      if (!sliderRaf) sliderRaf = requestAnimationFrame(flushSliderPatch);
+    };
     brightSlider.addEventListener('input', (e) => {
       const v = parseInt(e.target.value, 10);
       brightVal.textContent = `${v}%`;
-      applyConfig({ brightness: v }, { debounceSave: true });
+      scheduleSlider({ brightness: v });
     });
     blurSlider.addEventListener('input', (e) => {
       const v = parseInt(e.target.value, 10);
       blurVal.textContent = `${v}%`;
-      applyConfig({ chatBlur: v }, { debounceSave: true });
+      scheduleSlider({ chatBlur: v });
     });
 
     autoColorBtn.addEventListener('click', () => {
@@ -665,9 +876,10 @@ window.__AGY_WP_LAZY_STUDIO__ = function(ctx) {
             : (curSt.wpMode !== 'video' && isSameMediaUrl(curSt.customWp, item.url));
           const displayName = item.name || deriveMediaName(item.url, isVideo ? 'Video' : 'Image');
           const sizeText = formatBytes(item.size);
+          const thumbCache = getVideoThumbCache();
+          const cachedPoster = isVideo ? (thumbCache.get(resolvedUrl) || '') : '';
           const previewInner = isVideo
-            ? `<video class="agy-wp-vid-thumb" src="${escapeHtml(resolvedUrl)}#t=0.5" muted loop playsinline preload="metadata" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;"></video>
-               <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0.10) 0%,rgba(10,12,18,0.22) 44%,rgba(10,12,18,0.90) 100%);pointer-events:none;"></div>
+            ? `<div class="agy-wp-vid-poster" data-resolved-url="${escapeHtml(resolvedUrl)}" style="position:absolute;inset:0;background-image:linear-gradient(180deg,rgba(0,0,0,0.10) 0%,rgba(10,12,18,0.22) 44%,rgba(10,12,18,0.90) 100%)${cachedPoster ? `,url('${sanitizeCssUrl(cachedPoster)}')` : ''};background-size:cover;background-position:center;pointer-events:none;"></div>
                <span style="position:absolute;top:6px;left:7px;z-index:3;font-size:9px;font-weight:600;padding:1.5px 5.5px;border-radius:9999px;background:rgba(10,14,24,0.72);border:1px solid rgba(56,189,248,0.35);color:#bae6fd;letter-spacing:0.3px;">${t(lang, 'savedVidTag')}</span>`
             : `<div style="position:absolute;inset:0;background-image:linear-gradient(180deg,rgba(0,0,0,0.10) 0%,rgba(10,12,18,0.22) 44%,rgba(10,12,18,0.90) 100%),url('${sanitizeCssUrl(resolvedUrl)}');background-size:cover;background-position:center;pointer-events:none;"></div>
                <span style="position:absolute;top:6px;left:7px;z-index:3;font-size:9px;font-weight:600;padding:1.5px 5.5px;border-radius:9999px;background:rgba(10,14,24,0.72);border:1px solid rgba(251,191,36,0.35);color:#fde68a;letter-spacing:0.3px;">${t(lang, 'savedImgTag')}</span>`;
@@ -695,12 +907,35 @@ window.__AGY_WP_LAZY_STUDIO__ = function(ctx) {
       }
 
       host.querySelectorAll('.agy-wp-media-card').forEach((card) => {
-        const vidThumb = card.querySelector('.agy-wp-vid-thumb');
-        if (vidThumb) {
-          card.addEventListener('mouseenter', () => vidThumb.play().catch(() => {}));
-          card.addEventListener('mouseleave', () => vidThumb.pause());
+        const posterEl = card.querySelector('.agy-wp-vid-poster');
+        if (posterEl) {
+          const rUrl = posterEl.dataset.resolvedUrl || '';
+          if (rUrl) queueVideoThumbExtract(rUrl, posterEl);
+          let hoverVid = null;
+          card.addEventListener('mouseenter', () => {
+            if (!rUrl || hoverVid) return;
+            const liveVid = document.getElementById('agy-wp-video');
+            if (liveVid && liveVid.getAttribute('data-src') === rUrl) return;
+            hoverVid = document.createElement('video');
+            hoverVid.className = 'agy-wp-vid-thumb';
+            hoverVid.muted = true;
+            hoverVid.loop = true;
+            hoverVid.playsInline = true;
+            hoverVid.preload = 'metadata';
+            hoverVid.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;z-index:1;';
+            hoverVid.src = rUrl;
+            card.insertBefore(hoverVid, card.firstChild);
+            hoverVid.play().catch(() => {});
+          });
+          card.addEventListener('mouseleave', () => {
+            if (hoverVid) {
+              releasePreviewVideo(hoverVid);
+              hoverVid = null;
+            }
+          });
         }
         card.addEventListener('click', () => {
+          releaseAllStudioPreviews(host);
           const url = card.dataset.url || '';
           const kind = card.dataset.kind || 'image';
           if (!url) return;
@@ -822,16 +1057,22 @@ window.__AGY_WP_LAZY_STUDIO__ = function(ctx) {
     (async () => {
       const base = window.__AGY_WP_MEDIA_URL__ ? String(window.__AGY_WP_MEDIA_URL__).replace(/\/+$/, '') : '';
       if (!base) return;
+      const libSig = (m) => JSON.stringify([
+        (m && Array.isArray(m.images) ? m.images : []).map((x) => `${x.url}|${x.size || 0}`),
+        (m && Array.isArray(m.videos) ? m.videos : []).map((x) => `${x.url}|${x.size || 0}`)
+      ]);
+      const prevSig = libSig(window.__AGY_WP_USER_MEDIA__);
       try {
         const resp = await fetch(`${base}/user_media_list`);
         if (!resp.ok) return;
         const info = await resp.json();
         if (info && info.ok) {
-          window.__AGY_WP_USER_MEDIA__ = {
+          const nextMedia = {
             images: Array.isArray(info.images) ? info.images : [],
             videos: Array.isArray(info.videos) ? info.videos : []
           };
-          if (document.body.contains(container)) {
+          window.__AGY_WP_USER_MEDIA__ = nextMedia;
+          if (libSig(nextMedia) !== prevSig && document.body.contains(container)) {
             renderLibrarySection();
           }
         }

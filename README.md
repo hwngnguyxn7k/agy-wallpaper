@@ -70,8 +70,8 @@ Số liệu đo trực tiếp trên Windows với Antigravity đang chạy nền
 | :--- | :--- | :--- | :--- |
 | **Working Set RAM daemon** | `63.06 MB` | `1.62 – 1.64 MB` | **`0.34 – 0.78 MB`** |
 | **CPU daemon khi đứng yên** | — | — | **`0.000%`** *(Win32 `SetWinEventHook`)* |
-| **Payload (`dist/*.js`)** | `1,744.2 KB` | `278.6 KB` | **`87.1 KB`** + **`36.3 KB`** Studio *(lazy)* |
-| **`<style>` active** | `53,020 B` | `22,610 B` | **`22,059 B`** *(`0` re-parse khi kéo slider)* |
+| **Payload (`dist/*.js`)** | `1,744.2 KB` | `278.6 KB` | **`86.9 KB`** + **`44.2 KB`** Studio *(lazy)* |
+| **`<style>` active** | `53,020 B` | `22,610 B` | **`22,024 B`** *(`0` re-parse khi kéo slider)* |
 | **Khung hình UI / Kéo slider** | — | — | **`143.3 FPS`** (`0` jank) · **`0.345 ms`** |
 | **Live `backdrop-filter: blur()` & `:has()`** | `1` / `7` | `0` / `0` | **`0` / `0`** |
 
