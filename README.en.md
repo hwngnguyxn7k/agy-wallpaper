@@ -3,12 +3,12 @@
 # agy-wallpaper
 
 **Ultra-low-RAM live/static wallpaper & theme engine for Antigravity 2.38+**  
-*Native Rust CDP Daemon · Zero `app.asar` patching · `~1–2 MB` RAM · `0` live blur*
+*Native Rust CDP Daemon · Zero `app.asar` patching · `< 1 MB` RAM · `0` live blur*
 
 [![Rust](https://img.shields.io/badge/Rust-2021-orange?logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![Antigravity](https://img.shields.io/badge/Antigravity-2.38%2B-6366f1)](#quick-start)
 [![Zero Patch](https://img.shields.io/badge/app.asar-Zero%20Patch-22c55e)](#performance--architecture)
-[![RAM](https://img.shields.io/badge/Daemon%20RAM-~1.3--2.5%20MB-0ea5e9)](#performance--architecture)
+[![RAM](https://img.shields.io/badge/Daemon%20RAM-0.34--0.78%20MB-0ea5e9)](#performance--architecture)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 **[Tiếng Việt](README.md)** · **English**
@@ -21,11 +21,11 @@
 
 ## Key Features
 
-- **Live & Static Wallpapers (`≤ 150 MB`):** Supports `JPG`, `PNG`, `WebP`, `AVIF`, `GIF`, `MP4`, `WebM`, and `MOV`. Videos stream over `HTTP Range 206`, **automatically strip MP4/MOV audio tracks in pure Rust** (lossless ISO-BMFF in-place, no `ffmpeg` needed), and **auto-pause via Win32 `SetWinEventHook`** (`250 ms` debounce) when minimized, moved to another Virtual Desktop, viewing management pages, or fully occluded *(keeps playing on Taskbar clicks or split-screen)*.
-- **Native Inset Rounded Frame + Zero-GPU Ambient Blur:** Preserves Antigravity's native `12px` rounded inset frame with seamless color-synced pre-baked ambient blur across the sidebar, titlebar, and outer chrome gutter — **`0` live `backdrop-filter: blur()`**.
-- **3-Zone Adaptive Contrast & Management Page Isolation:** **Sync with Wallpaper** measures luminance and detail clutter across **3 independent zones** (Header / Sidebar / Chat), automatically switches **Dark / Light** glass, enforces **WCAG AA (`≥ 4.5:1`)** accents, and keeps native dark opaque surfaces on management pages (**Powertools**, **Plugins**, **Automations**, **Settings**).
-- **Themes & Composer Styles:** 4 pure-CSS presets (`Midnight Obsidian`, `Aurora Violet`, `Warm Amber`, `Daylight Crystal`), 3 composer styles (**Default**, **Glass**, **Liquid Glass**), plus instant **Background Brightness (`0–100%`)** and **Chat Blur (`0–100%`)** sliders driven by lightweight CSS variables (`0` `<style>` reparses).
-- **Bilingual Wallpaper Studio (EN / VI):** Accessible from the titlebar icon (left of `⋮`) with a unified drag-and-drop media library, crisp `560px` video posters + zero-extra-decoder live canvas hover preview for the active video, instant **Mod ON / OFF** toggle, and JSON config import/export.
+- **Live & Static Wallpapers (`≤ 150 MB`):** Supports `JPG`, `PNG`, `WebP`, `AVIF`, `GIF`, `MP4`, `WebM`, and `MOV`. Automatically **strips MP4/MOV audio tracks losslessly** (in-place ISO-BMFF `soun` → `free` patch on upload & startup), streams smoothly over `HTTP Range 206`, and **auto-pauses via Win32 `SetWinEventHook`** when minimized, moved to another Virtual Desktop, or fully occluded *(keeps playing on Taskbar clicks or split-screen)*.
+- **Seamless `12px` Inset Frame + Zero-GPU Ambient Blur:** Wallpapers fill Antigravity's native `12px` rounded inset viewport while the entire chrome layer (Sidebar, Titlebar, and inset frame) shares one continuous seam-free glass surface with a pre-baked ambient blur — **`0` live `backdrop-filter: blur()`**.
+- **Adaptive Wallpaper Contrast:** **Sync with Wallpaper** measures luminance and detail clutter across **3 independent zones** (Header / Sidebar / Chat), automatically switches **Dark / Light** glass, adapts per-zone glass opacity, and enforces **WCAG AA (`≥ 4.5:1`)** accent contrast.
+- **Themes & Composer Styles:** 4 pure-CSS presets (`Midnight Obsidian`, `Aurora Violet`, `Warm Amber`, `Daylight Crystal`), 3 composer styles (**Default**, **Glass**, **Liquid Glass**), plus instant **Background Brightness (`0–100%`)** and **Chat Blur (`0–100%`)** sliders driven by lightweight CSS variables.
+- **Bilingual Wallpaper Studio (EN / VI):** Accessible from the titlebar icon (left of `⋮`) with a unified drag-and-drop media library, instant **Mod ON / OFF** toggle, and JSON config import/export.
 
 ## Quick Start
 
@@ -62,17 +62,17 @@ Installed runtimes live independently in **`~/.gemini/antigravity/agy-wallpaper/
 
 ## Performance & Architecture
 
-Two decoupled layers keep `app.asar` untouched: a **Native Rust Daemon** (`agy-wallpaper-daemon`) that attaches over local CDP, compacts JS via a pure-Rust token-aware compactor (`compact_js`), and serves media/lazy Studio via `127.0.0.1:47829` (writes guarded by a 128-bit CSPRNG `X-Agy-Wp-Token` + `Origin`), and a lean **Runtime Engine** (`wallpaper_payload.js` + lazy `studio.js`, with `requestIdleCallback`-scheduled chat card sync).
+Two decoupled layers keep `app.asar` untouched: a **Native Rust Daemon** (`agy-wallpaper-daemon`) that attaches over local CDP and serves media/lazy Studio via `127.0.0.1:47829` (writes guarded by a 128-bit CSPRNG `X-Agy-Wp-Token` + `Origin`), and a lean **Runtime Engine** (`wallpaper_payload.js` + lazy `studio.js`).
 
 Measured live on Windows against an Antigravity window playing a `1080p` video wallpaper (`27/27` `cargo test --release` & live `agy-wallpaper verify` PASS):
 
 | Metric | Legacy (Node/Python) | Upstream Rust | `agy-wallpaper` |
 | :--- | :--- | :--- | :--- |
-| **Daemon Working Set RAM** | `63.06 MB` | `1.62 – 1.64 MB` | **`1.30 – 2.45 MB`** |
+| **Daemon Working Set RAM** | `63.06 MB` | `1.62 – 1.64 MB` | **`0.34 – 0.94 MB`** |
 | **Daemon idle CPU** | — | — | **`0.000%`** *(Win32 `SetWinEventHook`)* |
-| **Payload (`dist/*.js`)** | `1,744.2 KB` | `278.6 KB` | **`73.4 KB`** + **`44.1 KB`** Studio *(lazy)* |
-| **Active `<style>`** | `53,020 B` | `22,610 B` | **`23.3 KB`** *(`0` slider reparses)* |
-| **UI Framerate / Slider Drag** | — | — | **`143.8 FPS`** (`0` jank) · **`0.120 ms`** |
+| **Payload (`dist/*.js`)** | `1,744.2 KB` | `278.6 KB` | **`72.5 KB`** + **`43.1 KB`** Studio *(lazy)* |
+| **Active `<style>`** | `53,020 B` | `22,610 B` | **`~24.0 KB`** *(`0` slider reparses)* |
+| **UI Framerate / Slider Drag** | — | — | **`141.4 FPS`** (`0` jank, `0` dropped) · **`0.52 ms`** |
 | **Live `backdrop-filter: blur()` & `:has()`** | `1` / `7` | `0` / `0` | **`0` / `0`** |
 
 ## CLI & Configuration

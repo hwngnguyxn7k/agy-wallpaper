@@ -591,7 +591,6 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
     let mut last_occ_check = Instant::now() - Duration::from_secs(10);
     let mut occ_dirty = true;
     let mut last_occluded = false;
-    let mut occ_true_since: Option<Instant> = None;
     let mut occ_watcher = OcclusionWatcher::start();
 
     trim_working_set();
@@ -710,41 +709,24 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
 
         let has_active_sessions = !sessions.lock().unwrap().is_empty();
         if has_active_sessions {
-            let pending_debounce = occ_true_since.is_some() && !last_occluded;
-            if occ_dirty || pending_debounce || last_occ_check.elapsed() >= Duration::from_secs(5) {
+            if occ_dirty || last_occ_check.elapsed() >= Duration::from_secs(5) {
                 occ_dirty = false;
                 last_occ_check = Instant::now();
                 let occluded = is_antigravity_occluded();
-                if occluded {
-                    let since = *occ_true_since.get_or_insert_with(Instant::now);
-                    if !last_occluded && since.elapsed() >= Duration::from_millis(250) {
-                        last_occluded = true;
-                        let map = sessions.lock().unwrap();
-                        for tx in map.values() {
-                            let _ = tx.send(SessionCmd::SetOccluded(true));
-                        }
-                        trim_working_set();
+                if occluded != last_occluded {
+                    last_occluded = occluded;
+                    let map = sessions.lock().unwrap();
+                    for tx in map.values() {
+                        let _ = tx.send(SessionCmd::SetOccluded(occluded));
                     }
-                } else {
-                    occ_true_since = None;
-                    if last_occluded {
-                        last_occluded = false;
-                        let map = sessions.lock().unwrap();
-                        for tx in map.values() {
-                            let _ = tx.send(SessionCmd::SetOccluded(false));
-                        }
-                        trim_working_set();
-                    }
+                    trim_working_set();
                 }
             }
         } else {
             last_occluded = false;
-            occ_true_since = None;
         }
 
-        let wait_ms = if occ_true_since.is_some() && !last_occluded {
-            120
-        } else if opts.watch_themes {
+        let wait_ms = if opts.watch_themes {
             250
         } else {
             1500

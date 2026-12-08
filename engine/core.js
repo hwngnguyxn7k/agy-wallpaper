@@ -766,17 +766,15 @@
       scrimEl.style.opacity = bg === 'transparent' ? '0' : '1';
     }
     if (isVideoMode) {
-      if (blurVeilEl && blurVeilEl.style.opacity !== '0') blurVeilEl.style.opacity = '0';
+      if (blurVeilEl) blurVeilEl.style.opacity = '0';
       if (videoEl) {
-        const nextTr = blurPx > 0 ? `scale(${blurScale}) translateZ(0)` : '';
-        const nextFl = blurPx > 0 ? `blur(${blurPx}px)` : '';
-        if (videoEl.style.transform !== nextTr) videoEl.style.transform = nextTr;
-        if (videoEl.style.filter !== nextFl) videoEl.style.filter = nextFl;
+        videoEl.style.transform = `scale(${blurScale}) translateZ(0)`;
+        videoEl.style.filter = blurPx > 0 ? `blur(${blurPx}px)` : 'none';
       }
     } else {
       if (imgEl) {
-        if (imgEl.style.transform !== 'none') imgEl.style.transform = 'none';
-        if (imgEl.style.filter !== 'none') imgEl.style.filter = 'none';
+        imgEl.style.transform = 'none';
+        imgEl.style.filter = 'none';
       }
       if (blurVeilEl) blurVeilEl.style.opacity = String(blurRatio);
     }
@@ -830,7 +828,7 @@
     if (!layer) {
       layer = document.createElement('agy-wp-bg');
       layer.id = 'agy-wp-bg';
-      layer.style.cssText = 'display:block;position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;overflow:hidden;contain:strict;isolation:isolate;background:transparent;';
+      layer.style.cssText = 'display:block;position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;overflow:hidden;contain:strict;background:transparent;';
       layer.innerHTML = `<video id="agy-wp-video" muted loop playsinline preload="auto" disablepictureinpicture disableremoteplayback style="${fillCss}transition:opacity .28s ease;"></video><img id="agy-wp-img" alt="" style="${fillCss}transition:opacity .25s ease;" /><div id="agy-wp-blur-veil" style="${veilCss}"></div><div id="agy-wp-scrim" style="position:absolute;inset:0;pointer-events:none;z-index:2;transition:background-color .2s ease,opacity .25s ease;"></div>`;
       chatBody.insertBefore(layer, chatBody.firstChild);
     }
@@ -854,9 +852,6 @@
       if (imgEl) { imgEl.style.display = 'none'; imgEl.style.opacity = '0'; }
       if (!videoEl) return;
       videoEl.removeAttribute('autoplay');
-      videoEl.defaultMuted = true;
-      videoEl.muted = true;
-      if ('preservesPitch' in videoEl) videoEl.preservesPitch = false;
       videoEl.disablePictureInPicture = true;
       videoEl.disableRemotePlayback = true;
       videoEl.style.display = 'block';
@@ -1056,12 +1051,12 @@ ${mb}.agy-wp-closing ${md}{transform:translateY(8px) scale(.98);opacity:0}
     const wpCss = `
 ${S}{position:relative${I};isolation:isolate${I};background-image:${fallbackPureBg}${I};${bgCov};image-rendering:auto${I}}
 ${S} .agy-inset-shell{--card-edge:${cardEdge}${I}}
-.agy-sheet:not([data-sheet-inset="true"])${ptGuard},.agy-inset-shell${ptGuard},.browser-hole-opaque${ptGuard},[data-side-panel-body="true"]${ptGuard},[class*="agy-inset-shell"]${ptGuard},[class*="--shell-canvas"]${ptGuard},${S} div.absolute.bottom-0.pointer-events-none,${S} [class*="z-50"] .pointer-events-none.right-full,${S} .bg-background${ptGuard}:not([data-selected="true"]):not([data-testid="new-conversation-button"]):not(.settings-modal-container):not(.settings-modal-container *):not(#agy-wp-modal-backdrop *):not([data-agy-management-page] *):not([data-agy-powertools-root] *):not([data-agy-wp-non-chat="1"] *){${trans}}
-body:not([data-has-browser-hole="true"]) ${S} .agy-sheet[data-sheet-inset="true"]${ptGuard}{background-color:${sidebarBg}${I};${chromeDarkOverlay}backdrop-filter:none${I}}
+.agy-sheet${ptGuard},.agy-inset-shell${ptGuard},.browser-hole-opaque${ptGuard},[data-side-panel-body="true"]${ptGuard},[class*="--shell-canvas"]${ptGuard},${S} div.absolute.bottom-0.pointer-events-none,${S} [class*="z-50"] .pointer-events-none.right-full,${S} .bg-background${ptGuard}:not([data-selected="true"]):not([data-testid="new-conversation-button"]):not(.settings-modal-container):not(.settings-modal-container *):not(#agy-wp-modal-backdrop *):not([data-agy-management-page] *):not([data-agy-powertools-root] *):not([data-agy-wp-non-chat="1"] *){${trans}}
+body:not([data-has-browser-hole="true"]) ${S} .agy-inset-shell${ptGuard}{background-color:${sidebarBg}${I};${chromeDarkOverlay}backdrop-filter:none${I}}
 ${S} [data-main-content-body="true"][data-agy-wp-non-chat="1"]{background-color:var(--background,#0d0d0f)${I};background-image:none${I}}
 ${mc}{position:relative${I};overflow:hidden${I};background:var(--agy-wp-chat-frost,transparent)${I};${hasCustomMedia ? `background-image:none${I};` : `background-image:${fallbackPureBg}${I};${bgCov};`}backdrop-filter:none${I};transition:background-color .2s ease${I}}
 ${mc} > :not(#agy-wp-bg){position:relative;z-index:1}
-#agy-wp-bg{display:block${I};position:absolute${I};inset:0${I};width:100%${I};height:100%${I};border-radius:inherit${I};z-index:0${I};pointer-events:none${I};overflow:hidden${I};contain:strict${I};isolation:isolate${I};margin:0${I};padding:0${I}}
+#agy-wp-bg{display:block${I};position:absolute${I};inset:0${I};width:100%${I};height:100%${I};border-radius:inherit${I};z-index:0${I};pointer-events:none${I};overflow:hidden${I};contain:strict${I};margin:0${I};padding:0${I}}
 #agy-wp-bg.agy-wp-hidden{display:none${I}}
 ${hSel}::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background-image:var(--agy-wp-chrome-dark,none),var(--agy-wp-ambient-bg,${fallbackPureBg});background-size:cover;background-position:center;background-repeat:no-repeat;clip-path:var(--agy-wp-hole-clip,none);will-change:transform}
 ${hSel} > ${nh}:not([data-browser-hole]:not([data-browser-hole="false"])):not(.settings-modal-container),${hSel} .agy-sheet${nh},${hSel} .browser-hole-opaque${nh},${hSel} [data-pane-id]${nh},${hSel} [data-tiling-pane]${nh},${hSel} [data-main-content-header]${nh},${hSel} [data-side-panel-strip]${nh}{${trans}}
@@ -1155,6 +1150,7 @@ ${tbBar} button.border{background:${l ? 'rgba(255,255,255,.56)' : 'rgba(6,11,24,
     const menuGrad = l ? 'rgba(255,255,255,.78),rgba(255,255,255,.78)' : `rgba(${overlayRgb},.76),rgba(${overlayRgb},.76)`;
     const sidebarOuterCss = `
 ${S} aside,${S} [data-sidebar="true"],${sb}:not(.surface-opaque){background-color:${sidebarBg}${I};${chromeDarkOverlay}backdrop-filter:none${I}}
+body:not([data-has-browser-hole="true"]) ${S} .agy-inset-shell aside,body:not([data-has-browser-hole="true"]) ${S} .agy-inset-shell [data-sidebar="true"],body:not([data-has-browser-hole="true"]) ${S} .agy-inset-shell .bg-sidebar:not(.surface-opaque){${trans}}
 ${S} [data-testid="title-menu-bar"] .surface-opaque,${S} .surface-opaque.bg-sidebar,${S} [role="menu"].surface-opaque,${S} [role="listbox"].surface-opaque{background-color:${l ? 'rgba(255,255,255,.92)' : `rgba(${overlayRgb},.9)`}${I};background-image:linear-gradient(${menuGrad}),var(--agy-wp-ambient-bg,none)${I};background-attachment:fixed${I};${bgCov};border-color:${mainTheme.borderColor || (l ? 'rgba(15,23,42,.14)' : 'rgba(255,255,255,.16)')}${I};box-shadow:0 12px 32px rgba(0,0,0,.48)${I}}`;
 
     const sr = `body[data-agy-theme] ${S} .agy-sidebar-row`;
@@ -1248,10 +1244,9 @@ ${sharedStudioAndBtnCss}`);
 
   function stopTimersAndObservers() {
     clearTitleBarTimers();
-    for (const k of ['saveTimer', 'blurTimer', 'tickTimer', 'cardTimer']) {
+    for (const k of ['saveTimer', 'blurTimer', 'tickTimer']) {
       if (R[k]) { clearTimeout(R[k]); R[k] = 0; }
     }
-    if (R.cardIdle && typeof cancelIdleCallback === 'function') { cancelIdleCallback(R.cardIdle); R.cardIdle = 0; }
     if (R.tickRaf) { cancelAnimationFrame(R.tickRaf); R.tickRaf = 0; }
     for (const k of ['shellRo', 'observer']) {
       if (R[k]) { try { R[k].disconnect(); } catch (e) {} R[k] = null; }
@@ -1481,21 +1476,7 @@ ${sharedStudioAndBtnCss}`);
     if (force || shellChanged || holeAttrChanged) syncShellMetrics();
   }
 
-  function scheduleAgentCardSync() {
-    if (R.cardIdle || R.cardTimer) return;
-    const run = () => {
-      R.cardIdle = 0;
-      R.cardTimer = 0;
-      if (!R.nonChat && getState().modEnabled) syncAgentResponseCards();
-    };
-    if (typeof requestIdleCallback === 'function') {
-      R.cardIdle = requestIdleCallback(run, { timeout: 200 });
-    } else {
-      R.cardTimer = setTimeout(run, 0);
-    }
-  }
-
-  function tick(forceMetrics = false, hasAddedEl = true, chatMutated = true) {
+  function tick(forceMetrics = false, hasAddedEl = true) {
     const st = getState();
     injectSidebarButton();
     if (!st.modEnabled) return;
@@ -1512,42 +1493,30 @@ ${sharedStudioAndBtnCss}`);
     }
     if (forceMetrics || hasAddedEl) {
       hookSidebarScroll();
-      if (!isNonChat && (forceMetrics || chatMutated)) syncMarkdownTableWrappers();
+      if (!isNonChat) syncMarkdownTableWrappers();
     }
     hookShellMetrics(forceMetrics);
-    if (!isNonChat && (forceMetrics || chatMutated)) scheduleAgentCardSync();
+    if (!isNonChat) syncAgentResponseCards();
   }
 
   function scheduleTick(mutations) {
-    let attrChanged = false, hasAddedEl = false, chatMutated = false;
+    let attrChanged = false, hasAddedEl = false;
     if (Array.isArray(mutations)) {
       for (let i = 0; i < mutations.length; i++) {
         const m = mutations[i];
         if (m.type === 'attributes') { attrChanged = true; break; }
-        if (m.addedNodes && m.addedNodes.length) {
+        if (!hasAddedEl && m.addedNodes && m.addedNodes.length) {
           for (let j = 0; j < m.addedNodes.length; j++) {
-            if (m.addedNodes[j].nodeType === 1) {
-              hasAddedEl = true;
-              if (!chatMutated) {
-                const t = m.target;
-                if (t && t.nodeType === 1 && (t.closest('[data-main-content-body="true"]') || t.querySelector('[data-main-content-body="true"]'))) {
-                  chatMutated = true;
-                }
-              }
-              break;
-            }
+            if (m.addedNodes[j].nodeType === 1) { hasAddedEl = true; break; }
           }
         }
       }
     }
     if (hasAddedEl) R.addedEl = true;
-    if (chatMutated) R.chatMutated = true;
     const runScheduled = (force) => {
       const added = Boolean(R.addedEl);
-      const chat = Boolean(R.chatMutated);
       R.addedEl = false;
-      R.chatMutated = false;
-      tick(force, added, chat);
+      tick(force, added);
     };
     if (attrChanged) {
       R.forceMetrics = true;

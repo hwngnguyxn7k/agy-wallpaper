@@ -3,12 +3,12 @@
 # agy-wallpaper
 
 **Engine hình nền ảnh / video & chủ đề siêu nhẹ cho Antigravity 2.38+**  
-*Rust native qua CDP · Không patch `app.asar` · `~1–2 MB` RAM · `0` live blur*
+*Rust native qua CDP · Không patch `app.asar` · `< 1 MB` RAM · `0` live blur*
 
 [![Rust](https://img.shields.io/badge/Rust-2021-orange?logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![Antigravity](https://img.shields.io/badge/Antigravity-2.38%2B-6366f1)](#cài-đặt-nhanh)
 [![Zero Patch](https://img.shields.io/badge/app.asar-Zero%20Patch-22c55e)](#hiệu-năng--kiến-trúc)
-[![RAM](https://img.shields.io/badge/Daemon%20RAM-~1.3--2.5%20MB-0ea5e9)](#hiệu-năng--kiến-trúc)
+[![RAM](https://img.shields.io/badge/Daemon%20RAM-0.34--0.78%20MB-0ea5e9)](#hiệu-năng--kiến-trúc)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 **Tiếng Việt** · **[English](README.en.md)**
@@ -21,11 +21,11 @@
 
 ## Tính năng chính
 
-- **Hình nền Ảnh & Video động (`≤ 150 MB`):** Hỗ trợ `JPG`, `PNG`, `WebP`, `AVIF`, `GIF`, `MP4`, `WebM`, `MOV`. Video phát mượt qua `HTTP Range 206`, **tự động gỡ bỏ track âm thanh MP4/MOV** không cần `ffmpeg` (ISO-BMFF in-place), và **tự tạm dừng bằng Win32 `SetWinEventHook`** (debounce `250 ms`) khi thu nhỏ, chuyển Virtual Desktop, mở trang quản lý hoặc bị cửa sổ khác che kín *(vẫn phát khi click Taskbar / chia đôi màn hình)*.
-- **Khung bo góc nguyên bản + Ambient Blur không tốn GPU:** Giữ trọn khung inset bo góc `12px` của Antigravity với thanh bên trái, thanh tiêu đề và viền ngoài đồng bộ 100% lớp mờ môi trường pre-baked — **`0` live `backdrop-filter: blur()`**.
-- **Tự điều chỉnh tương phản 3 vùng & cô lập trang quản lý:** Chế độ **Đồng bộ màu theo nền** đo độ sáng và độ rối chi tiết theo **3 vùng** (Header / Sidebar / Chat), tự chuyển nền kính **Tối / Sáng**, chuẩn hóa màu nhấn **WCAG AA (`≥ 4.5:1`)** và tự giữ nền tối gốc dễ đọc cho các trang quản lý (**Powertools**, **Plugin**, **Tự động hóa**, **Cài đặt**).
-- **Chủ đề & Khung nhập liệu gọn nhẹ:** 4 preset thuần CSS (`Midnight Obsidian`, `Aurora Violet`, `Warm Amber`, `Daylight Crystal`), 3 kiểu khung nhập (**Mặc định**, **Kính trong**, **Liquid Glass**), thanh trượt **Độ sáng nền (`0–100%`)** và **Độ mờ khung chat (`0–100%`)** cập nhật tức thì qua biến CSS (`0` re-parse `<style>`).
-- **Wallpaper Studio trực quan (VI / EN):** Mở nhanh bằng nút icon trên thanh tiêu đề (bên trái `⋮`), kéo-thả ảnh/video vào thư viện hợp nhất với poster video nét `560px` & hover preview mượt (phản chiếu canvas `0` decoder phụ cho video đang phát), công tắc **Bật / Tắt Mod** tức thì, xuất/nhập cấu hình JSON.
+- **Hình nền Ảnh & Video động (`≤ 150 MB`):** Hỗ trợ `JPG`, `PNG`, `WebP`, `AVIF`, `GIF`, `MP4`, `WebM`, `MOV`. Tự động **tắt track âm thanh MP4/MOV không mất chất lượng** (vá ISO-BMFF `soun` → `free` khi tải lên & khởi động), phát mượt qua `HTTP Range 206` và **tự tạm dừng bằng Win32 `SetWinEventHook`** khi thu nhỏ, chuyển Virtual Desktop hoặc bị cửa sổ khác che kín *(vẫn phát khi click Taskbar / chia đôi màn hình)*.
+- **Khung bo góc `12px` liền mạch + Ambient Blur không tốn GPU:** Ảnh/video phủ kín khung chat bo góc `12px` chuẩn gốc Antigravity; toàn bộ lớp chrome (Sidebar, Header, viền inset) dùng chung một bề mặt kính liền mạch không có đường nối và lớp mờ môi trường pre-baked đồng bộ tông màu — **`0` live `backdrop-filter: blur()`**.
+- **Tự điều chỉnh tương phản theo hình nền:** Chế độ **Đồng bộ màu theo nền** đo độ sáng và độ rối chi tiết theo **3 vùng** (Header / Sidebar / Chat), tự chuyển nền kính **Tối / Sáng**, cân chỉnh độ đục từng vùng và chuẩn hóa màu nhấn đạt **WCAG AA (`≥ 4.5:1`)**.
+- **Chủ đề & Khung nhập liệu gọn nhẹ:** 4 preset thuần CSS (`Midnight Obsidian`, `Aurora Violet`, `Warm Amber`, `Daylight Crystal`), 3 kiểu khung nhập (**Mặc định**, **Kính trong**, **Liquid Glass**), thanh trượt **Độ sáng nền (`0–100%`)** và **Độ mờ khung chat (`0–100%`)** cập nhật tức thì qua biến CSS.
+- **Wallpaper Studio trực quan (VI / EN):** Mở nhanh bằng nút icon trên thanh tiêu đề (bên trái `⋮`), kéo-thả ảnh/video vào thư viện hợp nhất, công tắc **Bật / Tắt Mod** tức thì, xuất/nhập cấu hình JSON.
 
 ## Cài đặt nhanh
 
@@ -62,17 +62,17 @@ Sau khi cài, toàn bộ runtime nằm độc lập tại **`~/.gemini/antigravi
 
 ## Hiệu năng & Kiến trúc
 
-Mod chạy qua 2 lớp tách biệt hoàn toàn khỏi `app.asar`: **Daemon Rust** (`agy-wallpaper-daemon`) gắn vào Antigravity qua CDP cục bộ, tự nén payload bằng bộ lexer-compactor thuần Rust (`compact_js`) + phục vụ media/Studio nạp lười qua `127.0.0.1:47829` (xác thực ghi bằng `X-Agy-Wp-Token` 128-bit CSPRNG + `Origin`), và **Runtime Engine** (`wallpaper_payload.js` + `studio.js` lazy-load, đồng bộ thẻ chat theo `requestIdleCallback`).
+Mod chạy qua 2 lớp tách biệt hoàn toàn khỏi `app.asar`: **Daemon Rust** (`agy-wallpaper-daemon`) gắn vào Antigravity qua CDP cục bộ + phục vụ media/Studio nạp lười qua `127.0.0.1:47829` (xác thực ghi bằng `X-Agy-Wp-Token` 128-bit CSPRNG + `Origin`), và **Runtime Engine** (`wallpaper_payload.js` + `studio.js` lazy-load).
 
 Số liệu đo trực tiếp trên Windows với Antigravity đang chạy nền video `1080p` (`27/27` test `cargo test --release` & `agy-wallpaper verify` PASS):
 
 | Hạng mục | Bản cũ (Node/Python) | Rust gốc (`upstream`) | `agy-wallpaper` |
 | :--- | :--- | :--- | :--- |
-| **Working Set RAM daemon** | `63.06 MB` | `1.62 – 1.64 MB` | **`1.30 – 2.45 MB`** |
+| **Working Set RAM daemon** | `63.06 MB` | `1.62 – 1.64 MB` | **`0.34 – 0.94 MB`** |
 | **CPU daemon khi đứng yên** | — | — | **`0.000%`** *(Win32 `SetWinEventHook`)* |
-| **Payload (`dist/*.js`)** | `1,744.2 KB` | `278.6 KB` | **`73.4 KB`** + **`44.1 KB`** Studio *(lazy)* |
-| **`<style>` active** | `53,020 B` | `22,610 B` | **`23.3 KB`** *(`0` re-parse khi kéo slider)* |
-| **Khung hình UI / Kéo slider** | — | — | **`143.8 FPS`** (`0` jank) · **`0.120 ms`** |
+| **Payload (`dist/*.js`)** | `1,744.2 KB` | `278.6 KB` | **`72.5 KB`** + **`43.1 KB`** Studio *(lazy)* |
+| **`<style>` active** | `53,020 B` | `22,610 B` | **`~24.0 KB`** *(`0` re-parse khi kéo slider)* |
+| **Khung hình UI / Kéo slider** | — | — | **`141.4 FPS`** (`0` jank, `0` dropped) · **`0.52 ms`** |
 | **Live `backdrop-filter: blur()` & `:has()`** | `1` / `7` | `0` / `0` | **`0` / `0`** |
 
 ## Lệnh CLI & Cấu hình
