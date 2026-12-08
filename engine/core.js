@@ -415,7 +415,8 @@
       return;
     }
     const cache = R.blurCache instanceof Map ? R.blurCache : (R.blurCache = new Map());
-    const key = `${srcUrl.slice(0, 64)}|${srcUrl.length}|${tintBg}|${AMBIENT_BLUR_PX}`;
+    const AMBIENT_W = 768;
+    const key = `${srcUrl.slice(0, 64)}|${srcUrl.length}|${tintBg}|${AMBIENT_BLUR_PX}|${AMBIENT_W}|png`;
     const cached = cache.get(key);
     if (cached) {
       putLru(cache, key, cached, MAX_BLUR_CACHE);
@@ -431,18 +432,23 @@
       img.onload = () => {
         if (R.blurGen !== gen) return;
         try {
-          const w = 384;
-          const h = Math.max(120, Math.round((img.naturalHeight || 1080) * (w / (img.naturalWidth || 1920))));
+          const w = AMBIENT_W;
+          const h = Math.max(240, Math.round((img.naturalHeight || 1080) * (w / (img.naturalWidth || 1920))));
+          const blurPx = Math.round(AMBIENT_BLUR_PX * (w / 384));
           const canvas = document.createElement('canvas');
           canvas.width = w; canvas.height = h;
           const ctx = canvas.getContext('2d');
           if (!ctx) return;
-          const pad = Math.ceil(AMBIENT_BLUR_PX * 2);
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          const pad = Math.ceil(blurPx * 2);
           const srcCanvas = document.createElement('canvas');
           srcCanvas.width = w + pad * 2; srcCanvas.height = h + pad * 2;
           const sctx = srcCanvas.getContext('2d');
-          ctx.filter = `blur(${AMBIENT_BLUR_PX}px)`;
+          ctx.filter = `blur(${blurPx}px)`;
           if (sctx) {
+            sctx.imageSmoothingEnabled = true;
+            sctx.imageSmoothingQuality = 'high';
             sctx.drawImage(img, 0, 0, srcCanvas.width, srcCanvas.height);
             sctx.drawImage(img, pad, pad, w, h);
             ctx.drawImage(srcCanvas, -pad, -pad);
@@ -452,6 +458,19 @@
           ctx.filter = 'none';
           srcCanvas.width = srcCanvas.height = 0;
           if (tintBg) { ctx.fillStyle = tintBg; ctx.fillRect(0, 0, w, h); }
+          try {
+            const B = [-7.5, 0.5, -5.5, 2.5, 4.5, -3.5, 6.5, -1.5, -4.5, 3.5, -6.5, 1.5, 7.5, -0.5, 5.5, -2.5];
+            const id = ctx.getImageData(0, 0, w, h), px = id.data;
+            for (let y = 0; y < h; y++) {
+              const row = (y & 3) << 2, yOff = y * w;
+              for (let x = 0; x < w; x++) {
+                const d = B[row | (x & 3)] * 0.12;
+                const p = (yOff + x) << 2;
+                px[p] += d; px[p + 1] += d; px[p + 2] += d;
+              }
+            }
+            ctx.putImageData(id, 0, 0);
+          } catch (e) {}
           const applyBakedUrl = (bakedUrl) => {
             canvas.width = canvas.height = 0;
             if (R.blurGen !== gen) { revokeBlob(bakedUrl); return; }
@@ -461,10 +480,10 @@
           };
           if (typeof canvas.toBlob === 'function' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
             canvas.toBlob((blob) => {
-              applyBakedUrl(blob ? URL.createObjectURL(blob) : toShortBlobUrl(canvas.toDataURL('image/webp', 0.86)));
-            }, 'image/webp', 0.86);
+              applyBakedUrl(blob ? URL.createObjectURL(blob) : toShortBlobUrl(canvas.toDataURL('image/png')));
+            }, 'image/png');
           } else {
-            applyBakedUrl(toShortBlobUrl(canvas.toDataURL('image/webp', 0.86)));
+            applyBakedUrl(toShortBlobUrl(canvas.toDataURL('image/png')));
           }
         } catch (e) {}
       };
@@ -695,8 +714,8 @@
   function captureVideoFrame(videoEl, wpVideoUrl) {
     if (!videoEl || videoEl.readyState < 2 || !wpVideoUrl) return '';
     try {
-      const w = 480;
-      const h = Math.max(150, Math.round(w * ((videoEl.videoHeight || 1080) / Math.max(1, videoEl.videoWidth || 1920))));
+      const w = 768;
+      const h = Math.max(240, Math.round(w * ((videoEl.videoHeight || 1080) / Math.max(1, videoEl.videoWidth || 1920))));
       const c = document.createElement('canvas');
       c.width = w;
       c.height = h;
@@ -706,8 +725,10 @@
         c.height = 0;
         return '';
       }
+      gctx.imageSmoothingEnabled = true;
+      gctx.imageSmoothingQuality = 'high';
       gctx.drawImage(videoEl, 0, 0, w, h);
-      const frameUrl = c.toDataURL('image/webp', 0.85);
+      const frameUrl = c.toDataURL('image/png');
       c.width = 0;
       c.height = 0;
       window.__AGY_WP_VIDEO_FRAME__ = frameUrl;
@@ -877,7 +898,7 @@
         const curSt = getState();
         if (!curSt.modEnabled || curSt.wpMode !== 'video') return;
         const curTheme = getEffectiveTheme(curSt);
-        const frame = (window.__AGY_WP_VIDEO_FRAME_SRC__ === wpVideoUrl && window.__AGY_WP_VIDEO_FRAME__)
+        const frame = (window.__AGY_WP_VIDEO_FRAME_SRC__ === wpVideoUrl && window.__AGY_WP_VIDEO_FRAME__ && window.__AGY_WP_VIDEO_FRAME__.startsWith('data:image/png'))
           ? window.__AGY_WP_VIDEO_FRAME__
           : captureVideoFrame(videoEl, wpVideoUrl);
         if (frame) {
@@ -1066,20 +1087,20 @@ ${hSel} [data-split-sash]{background:rgba(56,189,248,.14)${I};background-image:n
     const isLiquidGlass = st.inputStyle === 'liquid_glass';
     const isDefaultInput = st.inputStyle === 'default';
     const inputCardBg = isLiquidGlass
-      ? (l ? 'linear-gradient(180deg,rgba(255,255,255,.68),rgba(248,250,255,.52) 52%,rgba(240,246,255,.58))' : 'linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.06) 42%,rgba(12,16,28,.24))')
+      ? (l ? 'linear-gradient(180deg,rgba(255,255,255,.72),rgba(248,250,255,.56) 52%,rgba(240,246,255,.64))' : 'linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,.06) 42%,rgba(12,16,28,.30))')
       : isDefaultInput ? (l ? 'rgba(255,255,255,.9)' : 'rgba(18,20,26,.9)')
-      : (bubbleTheme.inputGlassBg || 'rgba(14,18,30,.52)');
+      : (bubbleTheme.inputGlassBg || 'rgba(14,18,30,.58)');
     const inputOuterBorder = isLiquidGlass
-      ? (l ? 'linear-gradient(155deg,rgba(255,255,255,.92),rgba(148,163,184,.34) 45%,rgba(255,255,255,.78))' : 'linear-gradient(155deg,rgba(255,255,255,.6),rgba(255,255,255,.14) 38%,rgba(255,255,255,.08) 66%,rgba(255,255,255,.4))')
+      ? (l ? 'linear-gradient(155deg,rgba(255,255,255,.92),rgba(148,163,184,.34) 45%,rgba(255,255,255,.78))' : 'linear-gradient(155deg,rgba(255,255,255,.56),rgba(255,255,255,.16) 38%,rgba(255,255,255,.10) 66%,rgba(255,255,255,.38))')
       : isDefaultInput ? (l ? 'rgba(15,23,42,.14)' : 'rgba(255,255,255,.12)') : bubbleTheme.frameBg;
     const inputOuterShadow = isLiquidGlass
-      ? (l ? '0 10px 30px rgba(15,23,42,.12),inset 0 1px 0 rgba(255,255,255,.85)' : '0 12px 34px rgba(0,0,0,.34),0 0 0 .5px rgba(255,255,255,.16),inset 0 1px 0 rgba(255,255,255,.42)')
+      ? (l ? '0 10px 30px rgba(15,23,42,.12),inset 0 1px 0 rgba(255,255,255,.85)' : '0 12px 34px rgba(0,0,0,.34),0 0 0 .5px rgba(255,255,255,.14)')
       : isDefaultInput ? '0 4px 16px rgba(0,0,0,.26)' : `0 6px 24px rgba(0,0,0,.42),0 0 14px ${bubbleTheme.glow}`;
     const inputInnerShadow = isLiquidGlass
-      ? (l ? 'inset 0 1.5px 1px rgba(255,255,255,.88),inset 0 -1px 1px rgba(15,23,42,.06)' : 'inset 0 1.5px 1px rgba(255,255,255,.4),inset 0 -1px 1px rgba(255,255,255,.12),inset 0 14px 24px -16px rgba(255,255,255,.26)')
+      ? (l ? 'inset 0 1px 1px rgba(255,255,255,.85),inset 0 -1px 1px rgba(15,23,42,.06)' : 'inset 0 1px 1px rgba(255,255,255,.34),inset 0 -1px 1px rgba(255,255,255,.10),inset 0 14px 22px -16px rgba(255,255,255,.22)')
       : 'none';
     const inputInnerBorder = isLiquidGlass
-      ? (l ? '1px solid rgba(255,255,255,.55)' : '1px solid rgba(255,255,255,.16)')
+      ? 'none'
       : isDefaultInput ? (l ? '1px solid rgba(15,23,42,.08)' : '1px solid rgba(255,255,255,.06)')
       : (bubbleTheme.innerBorder || '1px solid rgba(255,255,255,.07)');
     const sidebarActiveBg = mainTheme.sidebarActiveBg || (l ? 'rgba(37,99,235,.16)' : 'rgba(167,139,250,.22)');
@@ -1194,10 +1215,10 @@ ${S} [class*="group/terminal-card"] [style*="linear-gradient"] button{background
 ${ubP} body[data-agy-theme] ${ubS} .agy-user-bubble-frame,${ubP} ${ubS} .agy-user-bubble-frame,body[data-agy-theme] ${S} .agy-user-bubble-frame,${S} .agy-user-bubble-frame{${trans}border:none${I};border-radius:14px${I};box-shadow:none${I};position:relative${I};overflow:visible${I};padding:0${I}}
 ${ubP} body[data-agy-theme] ${ubS} ${ubM},${ubP} ${ubS} ${ubM},body[data-agy-theme] ${S} .agy-user-bubble,${S} ${ubM},${S} .agy-user-bubble{background:${ubBg}${I};background-color:${ubBg}${I};background-image:none${I};backdrop-filter:none${I};border:1px solid ${l ? 'rgba(59,130,246,.28)' : 'rgba(96,165,250,.34)'}${I};border-radius:14px${I};padding:8px 16px${I};color:${ubInk}${I};box-shadow:${acShd}${I};overflow:visible${I};font-weight:450${I}}
 ${ubP}[data-agy-bubble-fg] body[data-agy-theme] ${ubS} ${ubM},${ubP}[data-agy-bubble-fg] body[data-agy-theme] ${ubS} ${ubM} *,body[data-agy-theme] ${S} .agy-user-bubble *,${S} ${ubM} *{color:${ubInk}${I}}
-.surface-composer{background:${inputOuterBorder}${I};border-radius:${isLiquidGlass ? '20px' : '16px'}${I};padding:1.5px${I};box-shadow:${inputOuterShadow}${I};position:relative${I}}
-${sc}{background:${inputCardBg}${I};backdrop-filter:none${I};border-radius:${isLiquidGlass ? '18.5px' : '14.5px'}${I};border:${inputInnerBorder}${I};box-shadow:${inputInnerShadow}${I};${l ? `${lightTokens}--success:#15803d;--warning:#b45309;color:#0f172a${I};caret-color:#0f172a${I};` : ''}}
+.surface-composer{background:${inputOuterBorder}${I};border-radius:${isLiquidGlass ? '20px' : '16px'}${I};padding:1px${I};box-shadow:${inputOuterShadow}${I};position:relative${I}}
+${sc}{background:${inputCardBg}${I};backdrop-filter:none${I};border-radius:${isLiquidGlass ? '19px' : '15px'}${I};border:${inputInnerBorder}${I};box-shadow:${inputInnerShadow}${I};${l ? `${lightTokens}--success:#15803d;--warning:#b45309;color:#0f172a${I};caret-color:#0f172a${I};` : `--foreground:#ffffff;--color-foreground:#ffffff;--secondary-foreground:#f8fafc;--color-secondary-foreground:#f8fafc;--muted-foreground:rgba(241,245,249,.9);--color-muted-foreground:rgba(241,245,249,.9);color:#ffffff${I};caret-color:#ffffff${I};`}}
 ${ol},${ov}{background:${glassPopBg}${I};border-color:${mainTheme.aiCardBorder || mainTheme.borderColor || (l ? 'rgba(15,23,42,.14)' : 'rgba(255,255,255,.14)')}${I};backdrop-filter:none${I};box-shadow:${acShd}${I}}
-${l ? `${S} aside,${S} [data-sidebar="true"],${sb},${S} [data-testid="title-menu-bar"],${S} [data-main-content-header],${tb},${S} .agy-inset-shell > .absolute.left-0.top-0,${S} [data-testid="toggle-aux-sidebar"],${ar},${S} [data-agy-wp-status-card="1"],${ct},${spb}{${lightTokens}color:#0f172a}${sc} [contenteditable],${sc} textarea,${sc} input{color:#0f172a${I};caret-color:#0f172a${I}}${sc} p.pointer-events-none{color:#475569${I};opacity:.86${I}}.surface-composer ${sc} .bg-foreground{background-color:#0f172a${I};color:#f8fafc${I}}.surface-composer ${sc} .bg-foreground button,.surface-composer ${sc} .bg-foreground svg{color:#f8fafc${I}}${sc} .opacity-50{opacity:.72${I}}${lb},${ol},${ov},[role="tooltip"]{${lightTokens}--card:${glassPopBg};--popover:${glassPopBg};--muted:rgba(15,23,42,.08);--accent:rgba(15,23,42,.09);color:#0f172a${I}}${lb},[role="tooltip"]{background:rgba(255,255,255,.94)${I};border-color:rgba(15,23,42,.14)${I};box-shadow:0 12px 32px rgba(15,23,42,.14)${I}}${lb} [role="option"][aria-selected="true"],${ol} [role="menuitem"][data-highlighted],${ol} [role="menuitem"]:hover,${ov} button:hover{background:rgba(15,23,42,.09)${I}}` : ''}
+${l ? `${S} aside,${S} [data-sidebar="true"],${sb},${S} [data-testid="title-menu-bar"],${S} [data-main-content-header],${tb},${S} .agy-inset-shell > .absolute.left-0.top-0,${S} [data-testid="toggle-aux-sidebar"],${ar},${S} [data-agy-wp-status-card="1"],${ct},${spb}{${lightTokens}color:#0f172a}${sc} [contenteditable],${sc} textarea,${sc} input{color:#0f172a${I};caret-color:#0f172a${I}}${sc} p.pointer-events-none{color:#475569${I};opacity:.86${I}}.surface-composer ${sc} .bg-foreground{background-color:#0f172a${I};color:#f8fafc${I}}.surface-composer ${sc} .bg-foreground button,.surface-composer ${sc} .bg-foreground svg{color:#f8fafc${I}}${sc} .opacity-50{opacity:.72${I}}${lb},${ol},${ov},[role="tooltip"]{${lightTokens}--card:${glassPopBg};--popover:${glassPopBg};--muted:rgba(15,23,42,.08);--accent:rgba(15,23,42,.09);color:#0f172a${I}}${lb},[role="tooltip"]{background:rgba(255,255,255,.94)${I};border-color:rgba(15,23,42,.14)${I};box-shadow:0 12px 32px rgba(15,23,42,.14)${I}}${lb} [role="option"][aria-selected="true"],${ol} [role="menuitem"][data-highlighted],${ol} [role="menuitem"]:hover,${ov} button:hover{background:rgba(15,23,42,.09)${I}}` : `${sc} [contenteditable],${sc} textarea,${sc} input{color:#ffffff${I};caret-color:#ffffff${I};text-shadow:0 1px 3px rgba(0,0,0,.85),0 0 6px rgba(0,0,0,.45)}${sc} p.pointer-events-none{color:rgba(248,250,252,.88)${I};opacity:1${I};text-shadow:0 1px 3px rgba(0,0,0,.88),0 0 6px rgba(0,0,0,.5)}${sc} button:not(.bg-foreground),${sc} .agy-composer-label{text-shadow:0 1px 3px rgba(0,0,0,.88),0 0 6px rgba(0,0,0,.48)}${sc} button:not(.bg-foreground) svg{filter:drop-shadow(0 1px 2px rgba(0,0,0,.78))}`}
 ${pillS('')}{background:${pillBg}${I};color:${pillText}${I};border:1px solid ${pillBorder}${I};border-radius:9999px${I};font-weight:500${I};box-shadow:0 1px 6px rgba(0,0,0,.22)${I};margin:1px 2px${I};transition:background-color .15s ease,border-color .15s ease${I}}
 ${pillS(':hover')}{background:${pillHoverBg}${I};border-color:${mainTheme.borderColor}${I};color:${pillText}${I}}
 ${pillS(' *')}{color:${pillText}${I}}
