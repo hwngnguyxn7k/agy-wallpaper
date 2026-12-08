@@ -291,28 +291,42 @@ window.__AGY_WP_LAZY_STUDIO__ = function(ctx) {
   function releaseAllStudioPreviews(root) {
     if (!root) return;
     root.querySelectorAll('video.agy-wp-vid-thumb').forEach(releasePreviewVideo);
+    root.querySelectorAll('canvas.agy-wp-vid-mirror').forEach((c) => {
+      if (typeof c._agyStop === 'function') c._agyStop();
+      else { c.width = 0; c.height = 0; c.remove(); }
+    });
   }
 
   function getVideoThumbCache() {
-    return window.__AGY_WP_VID_THUMBS__ instanceof Map
-      ? window.__AGY_WP_VID_THUMBS__
-      : (window.__AGY_WP_VID_THUMBS__ = new Map());
+    return window.__AGY_WP_VID_THUMBS_V2__ instanceof Map
+      ? window.__AGY_WP_VID_THUMBS_V2__
+      : (window.__AGY_WP_VID_THUMBS_V2__ = new Map());
+  }
+
+  function drawVideoThumbDataUrl(videoEl, maxW = 560) {
+    const vw = videoEl.videoWidth || 1920;
+    const vh = videoEl.videoHeight || 1080;
+    const w = Math.min(maxW, vw);
+    const h = Math.max(120, Math.round(w * (vh / Math.max(1, vw))));
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const g = c.getContext('2d');
+    if (!g) return '';
+    g.imageSmoothingEnabled = true;
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(videoEl, 0, 0, w, h);
+    const dataUrl = c.toDataURL('image/webp', 0.90);
+    c.width = 0;
+    c.height = 0;
+    return dataUrl;
   }
 
   function captureLiveVideoThumb(resolvedUrl) {
     const liveVid = document.getElementById('agy-wp-video');
     if (!liveVid || liveVid.readyState < 2 || liveVid.getAttribute('data-src') !== resolvedUrl) return '';
     try {
-      const w = 240;
-      const h = Math.max(96, Math.round(w * ((liveVid.videoHeight || 1080) / Math.max(1, liveVid.videoWidth || 1920))));
-      const c = document.createElement('canvas');
-      c.width = w; c.height = h;
-      const g = c.getContext('2d');
-      if (!g) return '';
-      g.drawImage(liveVid, 0, 0, w, h);
-      const dataUrl = c.toDataURL('image/webp', 0.78);
-      c.width = 0; c.height = 0;
-      return dataUrl;
+      return drawVideoThumbDataUrl(liveVid, 560);
     } catch (e) {
       return '';
     }
@@ -322,16 +336,17 @@ window.__AGY_WP_LAZY_STUDIO__ = function(ctx) {
     const cache = getVideoThumbCache();
     if (cache.has(resolvedUrl)) {
       if (slotEl && slotEl.isConnected) {
-        slotEl.style.backgroundImage = `linear-gradient(180deg,rgba(0,0,0,0.10) 0%,rgba(10,12,18,0.22) 44%,rgba(10,12,18,0.90) 100%),url('${sanitizeCssUrl(cache.get(resolvedUrl))}')`;
+        slotEl.style.backgroundImage = `url('${sanitizeCssUrl(cache.get(resolvedUrl))}')`;
       }
       return;
     }
-    const fromLive = (window.__AGY_WP_VIDEO_FRAME_SRC__ === resolvedUrl && window.__AGY_WP_VIDEO_FRAME__)
-      || captureLiveVideoThumb(resolvedUrl);
+    const fromLive = captureLiveVideoThumb(resolvedUrl)
+      || (window.__AGY_WP_VIDEO_FRAME_SRC__ === resolvedUrl && window.__AGY_WP_VIDEO_FRAME__)
+      || '';
     if (fromLive) {
       cache.set(resolvedUrl, fromLive);
       if (slotEl && slotEl.isConnected) {
-        slotEl.style.backgroundImage = `linear-gradient(180deg,rgba(0,0,0,0.10) 0%,rgba(10,12,18,0.22) 44%,rgba(10,12,18,0.90) 100%),url('${sanitizeCssUrl(fromLive)}')`;
+        slotEl.style.backgroundImage = `url('${sanitizeCssUrl(fromLive)}')`;
       }
       return;
     }
@@ -347,7 +362,7 @@ window.__AGY_WP_LAZY_STUDIO__ = function(ctx) {
       window.__AGY_WP_THUMB_BUSY__ = true;
       if (cache.has(item.url)) {
         if (item.slot && item.slot.isConnected) {
-          item.slot.style.backgroundImage = `linear-gradient(180deg,rgba(0,0,0,0.10) 0%,rgba(10,12,18,0.22) 44%,rgba(10,12,18,0.90) 100%),url('${sanitizeCssUrl(cache.get(item.url))}')`;
+          item.slot.style.backgroundImage = `url('${sanitizeCssUrl(cache.get(item.url))}')`;
         }
         next();
         return;
@@ -365,7 +380,7 @@ window.__AGY_WP_LAZY_STUDIO__ = function(ctx) {
         if (thumb) {
           cache.set(item.url, thumb);
           if (item.slot && item.slot.isConnected) {
-            item.slot.style.backgroundImage = `linear-gradient(180deg,rgba(0,0,0,0.10) 0%,rgba(10,12,18,0.22) 44%,rgba(10,12,18,0.90) 100%),url('${sanitizeCssUrl(thumb)}')`;
+            item.slot.style.backgroundImage = `url('${sanitizeCssUrl(thumb)}')`;
           }
         }
         releasePreviewVideo(v);
@@ -383,15 +398,8 @@ window.__AGY_WP_LAZY_STUDIO__ = function(ctx) {
       };
       v.onseeked = () => {
         try {
-          const w = 240;
-          const h = Math.max(96, Math.round(w * ((v.videoHeight || 1080) / Math.max(1, v.videoWidth || 1920))));
-          const c = document.createElement('canvas');
-          c.width = w; c.height = h;
-          const g = c.getContext('2d');
-          if (g) {
-            g.drawImage(v, 0, 0, w, h);
-            const dataUrl = c.toDataURL('image/webp', 0.78);
-            c.width = 0; c.height = 0;
+          const dataUrl = drawVideoThumbDataUrl(v, 560);
+          if (dataUrl) {
             finish(dataUrl);
             return;
           }
@@ -879,7 +887,8 @@ window.__AGY_WP_LAZY_STUDIO__ = function(ctx) {
           const thumbCache = getVideoThumbCache();
           const cachedPoster = isVideo ? (thumbCache.get(resolvedUrl) || '') : '';
           const previewInner = isVideo
-            ? `<div class="agy-wp-vid-poster" data-resolved-url="${escapeHtml(resolvedUrl)}" style="position:absolute;inset:0;background-image:linear-gradient(180deg,rgba(0,0,0,0.10) 0%,rgba(10,12,18,0.22) 44%,rgba(10,12,18,0.90) 100%)${cachedPoster ? `,url('${sanitizeCssUrl(cachedPoster)}')` : ''};background-size:cover;background-position:center;pointer-events:none;"></div>
+            ? `<div class="agy-wp-vid-poster" data-resolved-url="${escapeHtml(resolvedUrl)}" style="position:absolute;inset:0;${cachedPoster ? `background-image:url('${sanitizeCssUrl(cachedPoster)}');` : ''}background-size:cover;background-position:center;pointer-events:none;z-index:0;"></div>
+               <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0.10) 0%,rgba(10,12,18,0.22) 44%,rgba(10,12,18,0.90) 100%);pointer-events:none;z-index:2;"></div>
                <span style="position:absolute;top:6px;left:7px;z-index:3;font-size:9px;font-weight:600;padding:1.5px 5.5px;border-radius:9999px;background:rgba(10,14,24,0.72);border:1px solid rgba(56,189,248,0.35);color:#bae6fd;letter-spacing:0.3px;">${t(lang, 'savedVidTag')}</span>`
             : `<div style="position:absolute;inset:0;background-image:linear-gradient(180deg,rgba(0,0,0,0.10) 0%,rgba(10,12,18,0.22) 44%,rgba(10,12,18,0.90) 100%),url('${sanitizeCssUrl(resolvedUrl)}');background-size:cover;background-position:center;pointer-events:none;"></div>
                <span style="position:absolute;top:6px;left:7px;z-index:3;font-size:9px;font-weight:600;padding:1.5px 5.5px;border-radius:9999px;background:rgba(10,14,24,0.72);border:1px solid rgba(251,191,36,0.35);color:#fde68a;letter-spacing:0.3px;">${t(lang, 'savedImgTag')}</span>`;
@@ -912,10 +921,49 @@ window.__AGY_WP_LAZY_STUDIO__ = function(ctx) {
           const rUrl = posterEl.dataset.resolvedUrl || '';
           if (rUrl) queueVideoThumbExtract(rUrl, posterEl);
           let hoverVid = null;
+          let mirrorCanvas = null;
           card.addEventListener('mouseenter', () => {
-            if (!rUrl || hoverVid) return;
+            if (!rUrl || hoverVid || mirrorCanvas) return;
             const liveVid = document.getElementById('agy-wp-video');
-            if (liveVid && liveVid.getAttribute('data-src') === rUrl) return;
+            if (liveVid && liveVid.getAttribute('data-src') === rUrl && liveVid.readyState >= 2 && !liveVid.paused) {
+              const rect = card.getBoundingClientRect();
+              const dpr = Math.min(2, window.devicePixelRatio || 1);
+              const cw = Math.max(160, Math.round(rect.width * dpr));
+              const ch = Math.max(64, Math.round(rect.height * dpr));
+              const c = document.createElement('canvas');
+              c.className = 'agy-wp-vid-mirror';
+              c.width = cw;
+              c.height = ch;
+              c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;';
+              const g = c.getContext('2d');
+              let rafId = 0;
+              let alive = true;
+              const draw = () => {
+                if (!alive || !c.isConnected || liveVid.paused || liveVid.readyState < 2) return;
+                try {
+                  const vw = liveVid.videoWidth || 1920;
+                  const vh = liveVid.videoHeight || 1080;
+                  const scale = Math.max(cw / vw, ch / vh);
+                  const sw = cw / scale;
+                  const sh = ch / scale;
+                  const sx = (vw - sw) * 0.5;
+                  const sy = (vh - sh) * 0.5;
+                  if (g) g.drawImage(liveVid, sx, sy, sw, sh, 0, 0, cw, ch);
+                } catch (e) {}
+                rafId = requestAnimationFrame(draw);
+              };
+              c._agyStop = () => {
+                alive = false;
+                if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+                c.width = 0;
+                c.height = 0;
+                if (c.parentNode) c.remove();
+              };
+              card.insertBefore(c, card.firstChild);
+              mirrorCanvas = c;
+              draw();
+              return;
+            }
             hoverVid = document.createElement('video');
             hoverVid.className = 'agy-wp-vid-thumb';
             hoverVid.muted = true;
@@ -928,6 +976,10 @@ window.__AGY_WP_LAZY_STUDIO__ = function(ctx) {
             hoverVid.play().catch(() => {});
           });
           card.addEventListener('mouseleave', () => {
+            if (mirrorCanvas) {
+              if (typeof mirrorCanvas._agyStop === 'function') mirrorCanvas._agyStop();
+              mirrorCanvas = null;
+            }
             if (hoverVid) {
               releasePreviewVideo(hoverVid);
               hoverVid = null;
