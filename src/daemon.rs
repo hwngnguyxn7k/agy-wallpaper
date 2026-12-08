@@ -2,7 +2,7 @@ use crate::builder::{build_payload, BuildOptions};
 use crate::cdp::{connect_ws, fetch_targets, filter_antigravity_pages, CdpTarget};
 use crate::config::{append_log, read_config, save_config_merge};
 use crate::md5::Md5;
-use crate::media::{scan_user_media, Md5Cache, MediaServer};
+use crate::media::{scan_user_media, strip_existing_user_media_audio, Md5Cache, MediaServer};
 use crate::paths::{read_port_info, resolve_port_file, AppPaths};
 use crate::sys::{
     is_antigravity_occluded, is_pid_alive, register_shutdown_flag, trim_working_set,
@@ -544,6 +544,15 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
     let paths = Arc::new(opts.paths);
     let md5_cache: Md5Cache = Arc::new(Mutex::new(HashMap::new()));
     let session_token = Arc::new(generate_session_token());
+    let stripped_audio_count = strip_existing_user_media_audio(&paths.user_media_dir);
+    if stripped_audio_count > 0 {
+        append_log(
+            &paths.log_file,
+            &format!("Stripped audio tracks from {stripped_audio_count} existing video wallpaper(s)."),
+            opts.echo_stdout,
+        );
+    }
+
     let mut media_srv = MediaServer::start(
         Arc::clone(&paths),
         Arc::clone(&md5_cache),
@@ -582,6 +591,7 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
     let mut last_occ_check = Instant::now() - Duration::from_secs(10);
     let mut occ_dirty = true;
     let mut last_occluded = false;
+    let mut occ_true_since: Option<Instant> = None;
     let mut occ_watcher = OcclusionWatcher::start();
 
     trim_working_set();
@@ -700,24 +710,41 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
 
         let has_active_sessions = !sessions.lock().unwrap().is_empty();
         if has_active_sessions {
-            if occ_dirty || last_occ_check.elapsed() >= Duration::from_secs(5) {
+            let pending_debounce = occ_true_since.is_some() && !last_occluded;
+            if occ_dirty || pending_debounce || last_occ_check.elapsed() >= Duration::from_secs(5) {
                 occ_dirty = false;
                 last_occ_check = Instant::now();
                 let occluded = is_antigravity_occluded();
-                if occluded != last_occluded {
-                    last_occluded = occluded;
-                    let map = sessions.lock().unwrap();
-                    for tx in map.values() {
-                        let _ = tx.send(SessionCmd::SetOccluded(occluded));
+                if occluded {
+                    let since = *occ_true_since.get_or_insert_with(Instant::now);
+                    if !last_occluded && since.elapsed() >= Duration::from_millis(250) {
+                        last_occluded = true;
+                        let map = sessions.lock().unwrap();
+                        for tx in map.values() {
+                            let _ = tx.send(SessionCmd::SetOccluded(true));
+                        }
+                        trim_working_set();
                     }
-                    trim_working_set();
+                } else {
+                    occ_true_since = None;
+                    if last_occluded {
+                        last_occluded = false;
+                        let map = sessions.lock().unwrap();
+                        for tx in map.values() {
+                            let _ = tx.send(SessionCmd::SetOccluded(false));
+                        }
+                        trim_working_set();
+                    }
                 }
             }
         } else {
             last_occluded = false;
+            occ_true_since = None;
         }
 
-        let wait_ms = if opts.watch_themes {
+        let wait_ms = if occ_true_since.is_some() && !last_occluded {
+            120
+        } else if opts.watch_themes {
             250
         } else {
             1500

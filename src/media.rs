@@ -9,7 +9,7 @@ use crate::sys::trim_working_set;
 use crate::Result;
 use serde_json::{json, Map, Value};
 use std::collections::{HashMap, HashSet};
-use std::fs::{self, File};
+use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::{Component, Path, PathBuf};
@@ -21,6 +21,197 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 const MAX_UPLOAD_BYTES: u64 = 150 * 1024 * 1024;
 const MAX_JSON_BODY: usize = 64 * 1024;
 const STREAM_CHUNK: usize = 64 * 1024;
+
+const MAX_MOOV_BYTES: usize = 8 * 1024 * 1024;
+
+#[derive(Debug, Clone, Copy)]
+struct Mp4BoxSlice {
+    box_type: [u8; 4],
+    start: usize,
+    hdr_len: usize,
+    end: usize,
+}
+
+fn parse_mp4_boxes_slice(buf: &[u8]) -> Vec<Mp4BoxSlice> {
+    let mut out = Vec::new();
+    let mut pos = 0usize;
+    let total = buf.len();
+    while pos + 8 <= total {
+        let size32 = u32::from_be_bytes([buf[pos], buf[pos + 1], buf[pos + 2], buf[pos + 3]]);
+        let box_type = [buf[pos + 4], buf[pos + 5], buf[pos + 6], buf[pos + 7]];
+        let (size, hdr_len) = if size32 == 1 {
+            if pos + 16 > total {
+                break;
+            }
+            let sz = u64::from_be_bytes([
+                buf[pos + 8],
+                buf[pos + 9],
+                buf[pos + 10],
+                buf[pos + 11],
+                buf[pos + 12],
+                buf[pos + 13],
+                buf[pos + 14],
+                buf[pos + 15],
+            ]) as usize;
+            (sz, 16usize)
+        } else if size32 == 0 {
+            (total - pos, 8usize)
+        } else {
+            (size32 as usize, 8usize)
+        };
+        if size < hdr_len || pos.saturating_add(size) > total {
+            break;
+        }
+        out.push(Mp4BoxSlice {
+            box_type,
+            start: pos,
+            hdr_len,
+            end: pos + size,
+        });
+        pos += size;
+    }
+    out
+}
+
+fn trak_handler_type(trak_data: &[u8]) -> Option<[u8; 4]> {
+    for child in parse_mp4_boxes_slice(trak_data) {
+        if &child.box_type != b"mdia" {
+            continue;
+        }
+        let mdia_data = &trak_data[child.start + child.hdr_len..child.end];
+        for mchild in parse_mp4_boxes_slice(mdia_data) {
+            if &mchild.box_type == b"hdlr" {
+                let dstart = mchild.start + mchild.hdr_len;
+                if dstart + 12 <= mchild.end {
+                    return Some([
+                        mdia_data[dstart + 8],
+                        mdia_data[dstart + 9],
+                        mdia_data[dstart + 10],
+                        mdia_data[dstart + 11],
+                    ]);
+                }
+            }
+        }
+    }
+    None
+}
+
+/// Losslessly strips audio (`soun`) tracks from an ISO-BMFF MP4/MOV file in-place by
+/// replacing each `soun` `trak` inside `moov` with an equal-sized `free` box.
+/// Because total `moov` size never changes, all `stco`/`co64` video chunk offsets remain exact.
+/// Returns `Ok(true)` if at least one audio track was stripped.
+pub fn strip_mp4_audio_tracks(path: &Path) -> Result<bool> {
+    let mut file = OpenOptions::new().read(true).write(true).open(path)?;
+    let file_len = file.metadata()?.len();
+    if file_len < 16 {
+        return Ok(false);
+    }
+
+    let mut pos = 0u64;
+    let mut saw_ftyp = false;
+    let mut moov_loc: Option<(u64, usize)> = None;
+    let mut hdr = [0u8; 16];
+
+    while pos + 8 <= file_len {
+        file.seek(SeekFrom::Start(pos))?;
+        let to_read = (file_len - pos).min(16) as usize;
+        file.read_exact(&mut hdr[..to_read])?;
+        let size32 = u32::from_be_bytes([hdr[0], hdr[1], hdr[2], hdr[3]]);
+        let box_type = [hdr[4], hdr[5], hdr[6], hdr[7]];
+        let (size, hdr_len) = if size32 == 1 {
+            if to_read < 16 {
+                break;
+            }
+            (
+                u64::from_be_bytes([
+                    hdr[8], hdr[9], hdr[10], hdr[11], hdr[12], hdr[13], hdr[14], hdr[15],
+                ]),
+                16u64,
+            )
+        } else if size32 == 0 {
+            (file_len - pos, 8u64)
+        } else {
+            (size32 as u64, 8u64)
+        };
+        if size < hdr_len || pos.saturating_add(size) > file_len {
+            break;
+        }
+        if &box_type == b"ftyp" {
+            saw_ftyp = true;
+        } else if &box_type == b"moov" {
+            let payload_len = (size - hdr_len) as usize;
+            if payload_len <= MAX_MOOV_BYTES {
+                moov_loc = Some((pos + hdr_len, payload_len));
+            }
+            break;
+        }
+        pos += size;
+    }
+
+    let Some((moov_data_pos, moov_len)) = moov_loc else {
+        return Ok(false);
+    };
+    if !saw_ftyp || moov_len < 8 {
+        return Ok(false);
+    }
+
+    let mut moov = vec![0u8; moov_len];
+    file.seek(SeekFrom::Start(moov_data_pos))?;
+    file.read_exact(&mut moov)?;
+
+    let children = parse_mp4_boxes_slice(&moov);
+    let mut has_video = false;
+    let mut audio_traks = Vec::new();
+    for ch in &children {
+        if &ch.box_type != b"trak" {
+            continue;
+        }
+        match trak_handler_type(&moov[ch.start + ch.hdr_len..ch.end]) {
+            Some(t) if &t == b"vide" => has_video = true,
+            Some(t) if &t == b"soun" => audio_traks.push(*ch),
+            _ => {}
+        }
+    }
+
+    if !has_video || audio_traks.is_empty() {
+        return Ok(false);
+    }
+
+    for tr in audio_traks {
+        moov[tr.start + 4..tr.start + 8].copy_from_slice(b"free");
+        moov[tr.start + tr.hdr_len..tr.end].fill(0);
+    }
+
+    file.seek(SeekFrom::Start(moov_data_pos))?;
+    file.write_all(&moov)?;
+    file.flush()?;
+    Ok(true)
+}
+
+/// Scans `user_media_dir` and strips audio tracks from any existing MP4/MOV wallpapers.
+/// Returns the number of files stripped.
+pub fn strip_existing_user_media_audio(user_media_dir: &Path) -> usize {
+    let Ok(entries) = fs::read_dir(user_media_dir) else {
+        return 0;
+    };
+    let mut stripped = 0usize;
+    for entry in entries.flatten() {
+        let Ok(ft) = entry.file_type() else { continue };
+        if !ft.is_file() {
+            continue;
+        }
+        let path = entry.path();
+        let is_mp4 = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| matches!(e.to_ascii_lowercase().as_str(), "mp4" | "mov"))
+            .unwrap_or(false);
+        if is_mp4 && matches!(strip_mp4_audio_tracks(&path), Ok(true)) {
+            stripped += 1;
+        }
+    }
+    stripped
+}
 
 pub type Md5Cache = Arc<Mutex<HashMap<String, (u64, u64, String)>>>;
 
@@ -685,7 +876,20 @@ fn handle_upload(
         return send_json(stream, status, &json!({ "error": err_msg }));
     }
 
-    let upload_md5 = hasher.finalize_hex();
+    let is_mp4_upload = media_kind == "video"
+        && matches!(
+            Path::new(&final_name)
+                .extension()
+                .and_then(|e| e.to_str())
+                .map(|e| e.to_ascii_lowercase())
+                .as_deref(),
+            Some("mp4" | "mov")
+        );
+    let upload_md5 = if is_mp4_upload && matches!(strip_mp4_audio_tracks(&tmp_path), Ok(true)) {
+        md5_file_streaming(&tmp_path).unwrap_or_else(|_| hasher.finalize_hex())
+    } else {
+        hasher.finalize_hex()
+    };
 
     if let Ok(entries) = fs::read_dir(&paths.user_media_dir) {
         for entry in entries.flatten() {
@@ -1305,5 +1509,57 @@ mod tests {
 
         srv.stop();
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn strips_mp4_audio_track_preserving_video_and_offsets() {
+        fn make_box(fourcc: &[u8; 4], payload: &[u8]) -> Vec<u8> {
+            let sz = (8 + payload.len()) as u32;
+            let mut out = Vec::with_capacity(sz as usize);
+            out.extend_from_slice(&sz.to_be_bytes());
+            out.extend_from_slice(fourcc);
+            out.extend_from_slice(payload);
+            out
+        }
+        fn make_hdlr(handler: &[u8; 4]) -> Vec<u8> {
+            let mut body = vec![0u8; 16];
+            body[8..12].copy_from_slice(handler);
+            make_box(b"hdlr", &body)
+        }
+
+        let ftyp = make_box(b"ftyp", b"isom\0\0\x02\0isom");
+        let vide_trak = make_box(b"trak", &make_box(b"mdia", &make_hdlr(b"vide")));
+        let soun_trak = make_box(b"trak", &make_box(b"mdia", &make_hdlr(b"soun")));
+        let mut moov_body = Vec::new();
+        moov_body.extend_from_slice(&vide_trak);
+        moov_body.extend_from_slice(&soun_trak);
+        let moov = make_box(b"moov", &moov_body);
+        let mdat = make_box(b"mdat", &[0xAAu8; 32]);
+
+        let mut mp4 = Vec::new();
+        mp4.extend_from_slice(&ftyp);
+        mp4.extend_from_slice(&moov);
+        mp4.extend_from_slice(&mdat);
+        let orig_len = mp4.len();
+        let mdat_off = ftyp.len() + moov.len();
+
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        let fp = std::env::temp_dir().join(format!("agy_wp_strip_audio_{stamp}.mp4"));
+        fs::write(&fp, &mp4).unwrap();
+
+        assert!(strip_mp4_audio_tracks(&fp).unwrap());
+        // Second pass must be a no-op
+        assert!(!strip_mp4_audio_tracks(&fp).unwrap());
+
+        let after = fs::read(&fp).unwrap();
+        let _ = fs::remove_file(&fp);
+        assert_eq!(after.len(), orig_len);
+        assert_eq!(&after[mdat_off..], &mdat[..]);
+        assert!(after.windows(4).any(|w| w == b"vide"));
+        assert!(!after.windows(4).any(|w| w == b"soun"));
+        assert!(after.windows(4).any(|w| w == b"free"));
     }
 }

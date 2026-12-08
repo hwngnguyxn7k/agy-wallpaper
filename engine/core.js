@@ -766,15 +766,17 @@
       scrimEl.style.opacity = bg === 'transparent' ? '0' : '1';
     }
     if (isVideoMode) {
-      if (blurVeilEl) blurVeilEl.style.opacity = '0';
+      if (blurVeilEl && blurVeilEl.style.opacity !== '0') blurVeilEl.style.opacity = '0';
       if (videoEl) {
-        videoEl.style.transform = `scale(${blurScale}) translateZ(0)`;
-        videoEl.style.filter = blurPx > 0 ? `blur(${blurPx}px)` : 'none';
+        const nextTr = `scale(${blurScale}) translateZ(0)`;
+        const nextFl = blurPx > 0 ? `blur(${blurPx}px)` : 'none';
+        if (videoEl.style.transform !== nextTr) videoEl.style.transform = nextTr;
+        if (videoEl.style.filter !== nextFl) videoEl.style.filter = nextFl;
       }
     } else {
       if (imgEl) {
-        imgEl.style.transform = 'none';
-        imgEl.style.filter = 'none';
+        if (imgEl.style.transform !== 'none') imgEl.style.transform = 'none';
+        if (imgEl.style.filter !== 'none') imgEl.style.filter = 'none';
       }
       if (blurVeilEl) blurVeilEl.style.opacity = String(blurRatio);
     }
@@ -828,7 +830,7 @@
     if (!layer) {
       layer = document.createElement('agy-wp-bg');
       layer.id = 'agy-wp-bg';
-      layer.style.cssText = 'display:block;position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;overflow:hidden;contain:strict;background:transparent;';
+      layer.style.cssText = 'display:block;position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;overflow:hidden;contain:strict;isolation:isolate;transform:translateZ(0);background:transparent;';
       layer.innerHTML = `<video id="agy-wp-video" muted loop playsinline preload="auto" disablepictureinpicture disableremoteplayback style="${fillCss}transition:opacity .28s ease;"></video><img id="agy-wp-img" alt="" style="${fillCss}transition:opacity .25s ease;" /><div id="agy-wp-blur-veil" style="${veilCss}"></div><div id="agy-wp-scrim" style="position:absolute;inset:0;pointer-events:none;z-index:2;transition:background-color .2s ease,opacity .25s ease;"></div>`;
       chatBody.insertBefore(layer, chatBody.firstChild);
     }
@@ -852,6 +854,9 @@
       if (imgEl) { imgEl.style.display = 'none'; imgEl.style.opacity = '0'; }
       if (!videoEl) return;
       videoEl.removeAttribute('autoplay');
+      videoEl.defaultMuted = true;
+      videoEl.muted = true;
+      if ('preservesPitch' in videoEl) videoEl.preservesPitch = false;
       videoEl.disablePictureInPicture = true;
       videoEl.disableRemotePlayback = true;
       videoEl.style.display = 'block';
@@ -1056,7 +1061,7 @@ body:not([data-has-browser-hole="true"]) ${S} .agy-sheet[data-sheet-inset="true"
 ${S} [data-main-content-body="true"][data-agy-wp-non-chat="1"]{background-color:var(--background,#0d0d0f)${I};background-image:none${I}}
 ${mc}{position:relative${I};overflow:hidden${I};background:var(--agy-wp-chat-frost,transparent)${I};${hasCustomMedia ? `background-image:none${I};` : `background-image:${fallbackPureBg}${I};${bgCov};`}backdrop-filter:none${I};transition:background-color .2s ease${I}}
 ${mc} > :not(#agy-wp-bg){position:relative;z-index:1}
-#agy-wp-bg{display:block${I};position:absolute${I};inset:0${I};width:100%${I};height:100%${I};border-radius:inherit${I};z-index:0${I};pointer-events:none${I};overflow:hidden${I};contain:strict${I};margin:0${I};padding:0${I}}
+#agy-wp-bg{display:block${I};position:absolute${I};inset:0${I};width:100%${I};height:100%${I};border-radius:inherit${I};z-index:0${I};pointer-events:none${I};overflow:hidden${I};contain:strict${I};isolation:isolate${I};transform:translateZ(0)${I};margin:0${I};padding:0${I}}
 #agy-wp-bg.agy-wp-hidden{display:none${I}}
 ${hSel}::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background-image:var(--agy-wp-chrome-dark,none),var(--agy-wp-ambient-bg,${fallbackPureBg});background-size:cover;background-position:center;background-repeat:no-repeat;clip-path:var(--agy-wp-hole-clip,none);will-change:transform}
 ${hSel} > ${nh}:not([data-browser-hole]:not([data-browser-hole="false"])):not(.settings-modal-container),${hSel} .agy-sheet${nh},${hSel} .browser-hole-opaque${nh},${hSel} [data-pane-id]${nh},${hSel} [data-tiling-pane]${nh},${hSel} [data-main-content-header]${nh},${hSel} [data-side-panel-strip]${nh}{${trans}}
