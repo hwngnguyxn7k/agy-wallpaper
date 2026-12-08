@@ -12,26 +12,284 @@ use std::time::Instant;
 const ASSET_KEYS: &[&str] = &["wallpaper", "wallpaperVideo"];
 const PLACEHOLDER: &str = "/*__THEMES_PLACEHOLDER__*/{}";
 const BUILD_VER_PLACEHOLDER: &str = r#"/*__BUILD_VER_PLACEHOLDER__*/"dev""#;
+const BUILD_VER_SENTINEL: &str = "\"__AGY_WP_BUILD_VER__\"";
 const LAZY_MODULES: &[&str] = &["studio.js"];
 
-/// Strips indentation, blank lines, and pure `//` comment lines to cut parse/payload size safely.
+#[derive(Copy, Clone, PartialEq, Eq)]
+enum PrevTok {
+    None,
+    /// Previous token cannot end an expression/statement (operators, open parens/brackets/braces, `;`, `,`, keywords like `return`/`if`/`else`).
+    OpenOrOp,
+    /// Restricted keyword (`return`, `throw`, `break`, `continue`, `yield`) where a following newline is significant for ASI.
+    RestrictedKw,
+    /// Expression-ending token (identifier, number, string, template, regex, `)`, `]`, `}`, `++`, `--`).
+    ExprEnd,
+}
+
+fn is_ident_byte(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b == b'_' || b == b'$'
+}
+
+fn is_ident_start(b: u8) -> bool {
+    b.is_ascii_alphabetic() || b == b'_' || b == b'$'
+}
+
+/// Token-aware, ASI-safe JS compactor (zero external deps):
+/// strips comments (`//`, `/* */`), collapses non-semantic whitespace & redundant newlines,
+/// while preserving strings, template literals (`${...}`), and regex literals verbatim.
 pub fn compact_js(src: &str) -> String {
-    let mut out = String::with_capacity(src.len());
-    for line in src.lines() {
-        let trimmed = line.trim();
-        if trimmed.is_empty() {
+    let bytes = src.as_bytes();
+    let n = bytes.len();
+    let mut out = String::with_capacity(n);
+    let mut i = 0;
+    let mut prev_tok = PrevTok::None;
+    let mut prev_byte: u8 = 0;
+    let mut pending_space = false;
+    let mut pending_nl = false;
+    // Stack of brace depths for active `${...}` interpolations inside template literals.
+    let mut tpl_brace_stack: Vec<usize> = Vec::new();
+    let mut brace_depth: usize = 0;
+
+    let emit_sep = |out: &mut String,
+                    prev_tok: PrevTok,
+                    prev_byte: u8,
+                    next_byte: u8,
+                    pending_space: &mut bool,
+                    pending_nl: &mut bool| {
+        if !*pending_space && !*pending_nl {
+            return;
+        }
+        let had_nl = *pending_nl;
+        *pending_space = false;
+        *pending_nl = false;
+        if out.is_empty() {
+            return;
+        }
+        let need_nl = had_nl
+            && match prev_tok {
+                PrevTok::RestrictedKw => true,
+                PrevTok::ExprEnd => !matches!(next_byte, b';' | b',' | b'}' | b')' | b']'),
+                PrevTok::OpenOrOp | PrevTok::None => false,
+            };
+        if need_nl {
+            out.push('\n');
+            return;
+        }
+        let need_space = (is_ident_byte(prev_byte) && is_ident_byte(next_byte))
+            || (prev_byte == b'+' && next_byte == b'+')
+            || (prev_byte == b'-' && next_byte == b'-')
+            || (prev_byte == b'/' && matches!(next_byte, b'/' | b'*'));
+        if need_space {
+            out.push(' ');
+        }
+    };
+
+    while i < n {
+        let b = bytes[i];
+
+        // 1. Whitespace
+        if matches!(b, b' ' | b'\t' | b'\r' | b'\n') {
+            if b == b'\n' {
+                pending_nl = true;
+            } else {
+                pending_space = true;
+            }
+            i += 1;
             continue;
         }
-        if trimmed == "//"
-            || trimmed.starts_with("// ")
-            || trimmed.starts_with("//=")
-            || trimmed.starts_with("//-")
+
+        // 2. Single-line comment `//...`
+        if b == b'/' && i + 1 < n && bytes[i + 1] == b'/' {
+            i += 2;
+            while i < n && bytes[i] != b'\n' {
+                i += 1;
+            }
+            continue;
+        }
+
+        // 3. Block comment `/*...*/`
+        if b == b'/' && i + 1 < n && bytes[i + 1] == b'*' {
+            i += 2;
+            while i + 1 < n && !(bytes[i] == b'*' && bytes[i + 1] == b'/') {
+                if bytes[i] == b'\n' {
+                    pending_nl = true;
+                }
+                i += 1;
+            }
+            if i + 1 < n {
+                i += 2;
+            }
+            pending_space = true;
+            continue;
+        }
+
+        // 4. Quoted strings `'...'` or `"..."`
+        if b == b'\'' || b == b'"' {
+            emit_sep(&mut out, prev_tok, prev_byte, b, &mut pending_space, &mut pending_nl);
+            let quote = b;
+            let start = i;
+            i += 1;
+            while i < n {
+                let c = bytes[i];
+                if c == b'\\' {
+                    i = (i + 2).min(n);
+                    continue;
+                }
+                i += 1;
+                if c == quote {
+                    break;
+                }
+            }
+            out.push_str(&src[start..i]);
+            prev_tok = PrevTok::ExprEnd;
+            prev_byte = quote;
+            continue;
+        }
+
+        // 5. Template literal `` `...` `` (and continuation after closing `}` of `${...}`)
+        let resume_tpl = b == b'}' && tpl_brace_stack.last().copied() == Some(brace_depth);
+        if b == b'`' || resume_tpl {
+            if b == b'`' {
+                emit_sep(&mut out, prev_tok, prev_byte, b, &mut pending_space, &mut pending_nl);
+            } else {
+                // Closing `}` of `${...}`: no leading space/newline needed
+                pending_space = false;
+                pending_nl = false;
+                tpl_brace_stack.pop();
+            }
+            let start = i;
+            i += 1;
+            let mut entered_interp = false;
+            while i < n {
+                let c = bytes[i];
+                if c == b'\\' {
+                    i = (i + 2).min(n);
+                    continue;
+                }
+                if c == b'$' && i + 1 < n && bytes[i + 1] == b'{' {
+                    i += 2;
+                    entered_interp = true;
+                    break;
+                }
+                i += 1;
+                if c == b'`' {
+                    break;
+                }
+            }
+            out.push_str(&src[start..i]);
+            if entered_interp {
+                tpl_brace_stack.push(brace_depth);
+                prev_tok = PrevTok::OpenOrOp;
+                prev_byte = b'{';
+            } else {
+                prev_tok = PrevTok::ExprEnd;
+                prev_byte = b'`';
+            }
+            continue;
+        }
+
+        // 6. Regex literal `/.../[flags]` when `/` cannot be division
+        if b == b'/' && !matches!(prev_tok, PrevTok::ExprEnd) {
+            emit_sep(&mut out, prev_tok, prev_byte, b, &mut pending_space, &mut pending_nl);
+            let start = i;
+            i += 1;
+            let mut in_class = false;
+            while i < n {
+                let c = bytes[i];
+                if c == b'\\' {
+                    i = (i + 2).min(n);
+                    continue;
+                }
+                if c == b'[' {
+                    in_class = true;
+                } else if c == b']' {
+                    in_class = false;
+                } else if c == b'/' && !in_class {
+                    i += 1;
+                    while i < n && bytes[i].is_ascii_alphabetic() {
+                        i += 1;
+                    }
+                    break;
+                }
+                i += 1;
+            }
+            out.push_str(&src[start..i]);
+            prev_tok = PrevTok::ExprEnd;
+            prev_byte = bytes[i - 1];
+            continue;
+        }
+
+        // 7. Identifiers & keywords
+        if is_ident_start(b) {
+            emit_sep(&mut out, prev_tok, prev_byte, b, &mut pending_space, &mut pending_nl);
+            let start = i;
+            i += 1;
+            while i < n && is_ident_byte(bytes[i]) {
+                i += 1;
+            }
+            let word = &src[start..i];
+            out.push_str(word);
+            prev_byte = bytes[i - 1];
+            prev_tok = match word {
+                "return" | "throw" | "break" | "continue" | "yield" => PrevTok::RestrictedKw,
+                "case" | "delete" | "do" | "else" | "in" | "instanceof" | "new" | "of"
+                | "typeof" | "void" | "await" | "const" | "let" | "var" | "function" | "async"
+                | "class" | "extends" | "if" | "while" | "for" | "switch" | "try" | "catch"
+                | "finally" | "export" | "import" | "default" => PrevTok::OpenOrOp,
+                _ => PrevTok::ExprEnd,
+            };
+            continue;
+        }
+
+        // 8. Numeric literals (including hex/dec/float/exp)
+        if b.is_ascii_digit() {
+            emit_sep(&mut out, prev_tok, prev_byte, b, &mut pending_space, &mut pending_nl);
+            let start = i;
+            i += 1;
+            while i < n
+                && (bytes[i].is_ascii_alphanumeric()
+                    || bytes[i] == b'.'
+                    || bytes[i] == b'_'
+                    || (matches!(bytes[i], b'+' | b'-')
+                        && matches!(bytes[i - 1], b'e' | b'E')))
+            {
+                i += 1;
+            }
+            out.push_str(&src[start..i]);
+            prev_tok = PrevTok::ExprEnd;
+            prev_byte = bytes[i - 1];
+            continue;
+        }
+
+        // 9. Punctuators & operators
+        emit_sep(&mut out, prev_tok, prev_byte, b, &mut pending_space, &mut pending_nl);
+        if (b == b'+' && i + 1 < n && bytes[i + 1] == b'+')
+            || (b == b'-' && i + 1 < n && bytes[i + 1] == b'-')
         {
+            out.push(b as char);
+            out.push(b as char);
+            prev_byte = b;
+            prev_tok = PrevTok::ExprEnd;
+            i += 2;
             continue;
         }
-        out.push_str(trimmed);
-        out.push('\n');
+        if b == b'{' {
+            brace_depth += 1;
+        } else if b == b'}' && brace_depth > 0 {
+            brace_depth -= 1;
+        }
+        // Copy UTF-8 char or ASCII punctuator safely
+        let ch = src[i..].chars().next().unwrap();
+        out.push(ch);
+        let clen = ch.len_utf8();
+        prev_byte = bytes[i + clen - 1];
+        prev_tok = match b {
+            b')' | b']' | b'}' => PrevTok::ExprEnd,
+            _ => PrevTok::OpenOrOp,
+        };
+        i += clen;
     }
+
     out
 }
 
@@ -155,9 +413,16 @@ pub fn build_payload(opts: &BuildOptions) -> Result<BuildReport> {
         for key in ASSET_KEYS {
             if let Some(val) = copied.get(*key) {
                 let resolved = resolve_asset_value(val, themes_dir)?;
-                copied.insert((*key).to_string(), resolved);
+                if resolved.as_str().map(|s| s.is_empty()).unwrap_or(false) {
+                    copied.remove(*key);
+                } else {
+                    copied.insert((*key).to_string(), resolved);
+                }
             }
         }
+        // Strip CLI-only / unused keys from the embedded runtime payload
+        copied.remove("concept");
+        copied.remove("textColor");
         theme_names.push(name.clone());
         resolved_themes.insert(name.clone(), Value::Object(copied));
     }
@@ -173,7 +438,11 @@ pub fn build_payload(opts: &BuildOptions) -> Result<BuildReport> {
     }
 
     let themes_json = serde_json::to_string(&Value::Object(resolved_themes))?;
-    let compiled = engine_src.replacen(PLACEHOLDER, &themes_json, 1);
+    let mut compiled = engine_src.replacen(PLACEHOLDER, &themes_json, 1);
+    let has_ver_placeholder = compiled.contains(BUILD_VER_PLACEHOLDER);
+    if has_ver_placeholder {
+        compiled = compiled.replacen(BUILD_VER_PLACEHOLDER, BUILD_VER_SENTINEL, 1);
+    }
 
     let engine_dir = opts.engine_path.parent().unwrap_or_else(|| Path::new("."));
     let out_dir = opts.out_path.parent().unwrap_or_else(|| Path::new("."));
@@ -192,8 +461,8 @@ pub fn build_payload(opts: &BuildOptions) -> Result<BuildReport> {
     let pre_compact = compact_js(&compiled);
     ver_hasher.update(pre_compact.as_bytes());
     let build_ver = &ver_hasher.finalize_hex()[..8];
-    let final_payload = if pre_compact.contains(BUILD_VER_PLACEHOLDER) {
-        pre_compact.replacen(BUILD_VER_PLACEHOLDER, &format!("\"{build_ver}\""), 1)
+    let final_payload = if has_ver_placeholder {
+        pre_compact.replacen(BUILD_VER_SENTINEL, &format!("\"{build_ver}\""), 1)
     } else {
         pre_compact
     };
@@ -309,6 +578,33 @@ mod tests {
 
         let summaries = list_themes(&paths.themes_json).unwrap();
         assert_eq!(summaries.len(), 4);
+    }
+
+    #[test]
+    fn compact_js_preserves_regex_templates_and_asi() {
+        let sample = r#"
+// top comment
+const re = /https?:\/\/[a-z/]+/i;
+const div = (a + b) / 2 / c;
+/* multi-line
+   block comment */
+function demo(x) {
+  const obj = { a: 1, b: `hello ${x ? { k: "/*" } : 'ok'} world` };
+  if (x) {
+    return
+    obj;
+  }
+  return a + ++b;
+}
+"#;
+        let out = compact_js(sample);
+        assert!(out.contains("/https?:\\/\\/[a-z/]+/i"));
+        assert!(out.contains("(a+b)/2/c;"));
+        assert!(out.contains("`hello ${x?{k:\"/*\"}:'ok'} world`"));
+        assert!(out.contains("return\nobj;"));
+        assert!(out.contains("a+ ++b;"));
+        assert!(!out.contains("top comment"));
+        assert!(!out.contains("block comment"));
     }
 
     #[test]
