@@ -1217,8 +1217,9 @@ ${mb}.agy-wp-closing ${md}{transform:translateY(8px) scale(.98);opacity:0}
     const trans = 'background:transparent!important;background-color:transparent!important;background-image:none!important;';
     const hSel = 'body[data-has-browser-hole="true"] .agy-shell[data-agy-wp-hole-active="1"]';
     const nh = ':not([data-has-browser-hole="true"])';
+    const lightTokens = '--foreground:#0f172a;--color-foreground:#0f172a;--secondary-foreground:#334155;--color-secondary-foreground:#334155;--muted-foreground:#64748b;--color-muted-foreground:#64748b;--secondary:rgba(15,23,42,.08);--color-secondary:rgba(15,23,42,.08);--border:rgba(15,23,42,.13);--color-border:rgba(15,23,42,.13);';
     const wpCss = `
-.agy-shell{position:relative!important;isolation:isolate!important;background-image:${fallbackPureBg}!important;background-size:cover!important;background-position:center center!important;background-repeat:no-repeat!important;image-rendering:auto!important}
+.agy-shell{position:relative!important;isolation:isolate!important;background-image:${fallbackPureBg}!important;background-size:cover!important;background-position:center center!important;background-repeat:no-repeat!important;image-rendering:auto!important;${isLight ? `${lightTokens}color:#0f172a;` : ''}}
 .agy-sheet${ptGuard},.agy-inset-shell${ptGuard},.browser-hole-opaque${ptGuard},[data-side-panel-body="true"]${ptGuard},[class*="agy-inset-shell"]${ptGuard},[class*="--shell-canvas"]${ptGuard},.agy-shell div.absolute.bottom-0.pointer-events-none,.agy-shell [class*="z-50"] .pointer-events-none.right-full,.agy-shell .bg-background${ptGuard}:not([data-selected="true"]):not([data-testid="new-conversation-button"]):not(.settings-modal-container):not(.settings-modal-container *):not(#agy-wp-modal-backdrop *):not([data-agy-management-page] *):not([data-agy-powertools-root] *){${trans}}
 ${mc}{position:relative!important;overflow:hidden!important;margin:0!important;border-radius:0!important;background:var(--agy-wp-chat-frost,transparent)!important;background-image:none!important;backdrop-filter:none!important;transition:background-color .2s ease!important}
 ${mc} > :not(#agy-wp-bg){position:relative;z-index:1}
@@ -1229,68 +1230,40 @@ ${hSel} > ${nh}:not([data-browser-hole]:not([data-browser-hole="false"])):not(.s
 ${hSel} [data-main-content-body]${nh},${hSel} [data-side-panel-body]${nh}{box-shadow:none!important}
 ${hSel} [data-split-sash]{background:rgba(56,189,248,.14)!important;background-image:none!important}`;
 
+    const l = isLight;
     const isLiquidGlass = st.inputStyle === 'liquid_glass';
     const isDefaultInput = st.inputStyle === 'default';
     const inputCardBg = isLiquidGlass
-      ? (isLight
-        ? 'linear-gradient(180deg, rgba(255, 255, 255, 0.68) 0%, rgba(248, 250, 255, 0.52) 52%, rgba(240, 246, 255, 0.58) 100%)'
-        : 'linear-gradient(180deg, rgba(255, 255, 255, 0.20) 0%, rgba(255, 255, 255, 0.06) 42%, rgba(12, 16, 28, 0.24) 100%)')
-      : isDefaultInput
-      ? (isLight ? 'rgba(255, 255, 255, 0.90)' : 'rgba(18, 20, 26, 0.90)')
-      : (bubbleTheme.inputGlassBg || 'rgba(14, 18, 30, 0.52)');
-
+      ? (l ? 'linear-gradient(180deg,rgba(255,255,255,.68),rgba(248,250,255,.52) 52%,rgba(240,246,255,.58))' : 'linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.06) 42%,rgba(12,16,28,.24))')
+      : isDefaultInput ? (l ? 'rgba(255,255,255,.9)' : 'rgba(18,20,26,.9)')
+      : (bubbleTheme.inputGlassBg || 'rgba(14,18,30,.52)');
     const inputOuterBorder = isLiquidGlass
-      ? (isLight
-        ? 'linear-gradient(155deg, rgba(255, 255, 255, 0.92) 0%, rgba(148, 163, 184, 0.34) 45%, rgba(255, 255, 255, 0.78) 100%)'
-        : 'linear-gradient(155deg, rgba(255, 255, 255, 0.60) 0%, rgba(255, 255, 255, 0.14) 38%, rgba(255, 255, 255, 0.08) 66%, rgba(255, 255, 255, 0.40) 100%)')
-      : isDefaultInput
-      ? (isLight ? 'rgba(15, 23, 42, 0.14)' : 'rgba(255, 255, 255, 0.12)')
-      : bubbleTheme.frameBg;
-
+      ? (l ? 'linear-gradient(155deg,rgba(255,255,255,.92),rgba(148,163,184,.34) 45%,rgba(255,255,255,.78))' : 'linear-gradient(155deg,rgba(255,255,255,.6),rgba(255,255,255,.14) 38%,rgba(255,255,255,.08) 66%,rgba(255,255,255,.4))')
+      : isDefaultInput ? (l ? 'rgba(15,23,42,.14)' : 'rgba(255,255,255,.12)') : bubbleTheme.frameBg;
     const inputOuterShadow = isLiquidGlass
-      ? (isLight
-        ? '0 10px 30px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.85)'
-        : '0 12px 34px rgba(0, 0, 0, 0.34), 0 0 0 0.5px rgba(255, 255, 255, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.42)')
-      : isDefaultInput
-      ? '0 4px 16px rgba(0, 0, 0, 0.26)'
-      : `0 6px 24px rgba(0, 0, 0, 0.42), 0 0 14px ${bubbleTheme.glow}`;
-
+      ? (l ? '0 10px 30px rgba(15,23,42,.12),inset 0 1px 0 rgba(255,255,255,.85)' : '0 12px 34px rgba(0,0,0,.34),0 0 0 .5px rgba(255,255,255,.16),inset 0 1px 0 rgba(255,255,255,.42)')
+      : isDefaultInput ? '0 4px 16px rgba(0,0,0,.26)' : `0 6px 24px rgba(0,0,0,.42),0 0 14px ${bubbleTheme.glow}`;
     const inputInnerShadow = isLiquidGlass
-      ? (isLight
-        ? 'inset 0 1.5px 1px rgba(255, 255, 255, 0.88), inset 0 -1px 1px rgba(15, 23, 42, 0.06)'
-        : 'inset 0 1.5px 1px rgba(255, 255, 255, 0.40), inset 0 -1px 1px rgba(255, 255, 255, 0.12), inset 0 14px 24px -16px rgba(255, 255, 255, 0.26)')
+      ? (l ? 'inset 0 1.5px 1px rgba(255,255,255,.88),inset 0 -1px 1px rgba(15,23,42,.06)' : 'inset 0 1.5px 1px rgba(255,255,255,.4),inset 0 -1px 1px rgba(255,255,255,.12),inset 0 14px 24px -16px rgba(255,255,255,.26)')
       : 'none';
-
     const inputInnerBorder = isLiquidGlass
-      ? (isLight ? '1px solid rgba(255, 255, 255, 0.55)' : '1px solid rgba(255, 255, 255, 0.16)')
-      : isDefaultInput
-      ? (isLight ? '1px solid rgba(15, 23, 42, 0.08)' : '1px solid rgba(255, 255, 255, 0.06)')
-      : (bubbleTheme.innerBorder || '1px solid rgba(255, 255, 255, 0.07)');
+      ? (l ? '1px solid rgba(255,255,255,.55)' : '1px solid rgba(255,255,255,.16)')
+      : isDefaultInput ? (l ? '1px solid rgba(15,23,42,.08)' : '1px solid rgba(255,255,255,.06)')
+      : (bubbleTheme.innerBorder || '1px solid rgba(255,255,255,.07)');
+    const sidebarBg = mainTheme.sidebarBg || 'rgba(10,14,24,.34)';
+    const sidebarActiveBg = mainTheme.sidebarActiveBg || (l ? 'rgba(37,99,235,.16)' : 'rgba(167,139,250,.22)');
+    const btnBg = mainTheme.btnBg || 'rgba(24,32,54,.6)';
+    const uiInk = mainTheme.uiTextColor || (l ? '#0f172a' : 'rgba(248,250,252,.96)');
+    const uiMutedInk = mainTheme.uiMutedColor || (l ? '#334155' : 'rgba(241,245,249,.88)');
+    const uiShadow = l ? 'none' : '0 1px 4px rgba(0,0,0,.92),0 0 8px rgba(0,0,0,.68)';
+    const pillBg = mainTheme.pillBg || (l ? 'rgba(255,255,255,.82)' : 'rgba(6,11,24,.78)');
+    const pillHoverBg = mainTheme.pillHoverBg || (l ? 'rgba(255,255,255,.96)' : 'rgba(10,18,38,.92)');
+    const pillText = mainTheme.pillTextColor || (l ? '#0f172a' : '#f8fafc');
+    const pillBorder = mainTheme.pillBorder || (l ? 'rgba(15,23,42,.16)' : 'rgba(255,255,255,.16)');
+    const preCodeBg = l ? `rgba(${overlayRgb},.72)` : `rgba(${overlayRgb},.56)`;
 
-    const sidebarBg = mainTheme.sidebarBg || 'rgba(10, 14, 24, 0.34)';
-    const sidebarActiveBg = mainTheme.sidebarActiveBg || (isLight ? 'rgba(37, 99, 235, 0.16)' : 'rgba(167, 139, 250, 0.22)');
-    const btnBg = mainTheme.btnBg || 'rgba(24, 32, 54, 0.60)';
-
-    const uiInk = mainTheme.uiTextColor || (isLight ? '#0f172a' : 'rgba(248, 250, 252, 0.96)');
-    const uiMutedInk = mainTheme.uiMutedColor || (isLight ? '#334155' : 'rgba(241, 245, 249, 0.88)');
-    const uiShadow = isLight ? 'none' : '0 1px 4px rgba(0, 0, 0, 0.92), 0 0 8px rgba(0, 0, 0, 0.68)';
-    const pillBg = mainTheme.pillBg || (isLight ? 'rgba(255, 255, 255, 0.82)' : 'rgba(6, 11, 24, 0.78)');
-    const pillHoverBg = mainTheme.pillHoverBg || (isLight ? 'rgba(255, 255, 255, 0.96)' : 'rgba(10, 18, 38, 0.92)');
-    const pillText = mainTheme.pillTextColor || (isLight ? '#0f172a' : '#f8fafc');
-    const pillBorder = mainTheme.pillBorder || (isLight ? 'rgba(15, 23, 42, 0.16)' : 'rgba(255, 255, 255, 0.16)');
-    const preCodeBg = isLight ? `rgba(${overlayRgb}, 0.72)` : `rgba(${overlayRgb}, 0.56)`;
-
-    const sidebarEnhanceCss = (mainTheme.sidebarEnhanceText || isLight) ? `
-      .agy-shell .bg-sidebar a,
-      .agy-shell .bg-sidebar span,
-      .agy-shell .bg-sidebar button {
-        color: ${isLight ? uiInk : 'inherit'};
-        text-shadow: ${isLight ? 'none' : '0 1px 3px rgba(0, 0, 0, 0.88)'};
-      }
-      .agy-shell .bg-sidebar .text-muted-foreground,
-      .agy-shell .bg-sidebar .text-secondary-foreground {
-        color: ${uiMutedInk} !important;
-      }
+    const sidebarEnhanceCss = (!isLight && mainTheme.sidebarEnhanceText) ? `
+      .agy-shell .bg-sidebar a,.agy-shell .bg-sidebar span,.agy-shell .bg-sidebar button{text-shadow:0 1px 3px rgba(0,0,0,.88)}
     ` : '';
 
     const ar = '.agy-shell [data-testid="agent-response"]';
@@ -1346,7 +1319,7 @@ ${spb} h1,${spb} h2,${spb} h3,${spb} h4{${isLight ? `color:${uiInk}!important;` 
     const tbBar = `${tb} [data-testid="pane-titlebar-toolbar"]`;
     const headerCss = `
 .agy-shell [data-main-content-header],${tb}{background-color:${mainTheme.headerBg || 'rgba(10,14,24,.28)'}!important;${chromeDarkOverlay}backdrop-filter:none!important;border-bottom:1px solid ${mainTheme.headerBorder || 'rgba(167,139,250,.12)'}!important}
-${tb} [data-testid="breadcrumb-segment"],${tbBar} button,${tbBar} span{color:${uiInk}!important;text-shadow:${uiShadow}}
+${!isLight ? `${tb} [data-testid="breadcrumb-segment"],${tbBar} button,${tbBar} span{text-shadow:${uiShadow}}` : ''}
 ${tbBar} button.border{background:${isLight ? 'rgba(255,255,255,.56)' : 'rgba(6,11,24,.36)'}!important;border-color:${pillBorder}!important}`;
 
     const menuGrad = isLight ? 'rgba(255,255,255,.78),rgba(255,255,255,.78)' : `rgba(${overlayRgb},.76),rgba(${overlayRgb},.76)`;
@@ -1365,7 +1338,10 @@ ${tbBar} button.border{background:${isLight ? 'rgba(255,255,255,.56)' : 'rgba(6,
     const ubM = '[data-testid="user-message-bubble"]';
     const ubBg = isLight ? 'rgba(219,234,254,.74)' : 'rgba(25,38,64,.68)';
     const ubInk = isLight ? '#0f172a' : '#f8fafc';
-    const ml = '.surface-composer [role="listbox"]';
+    const lb = '.surface-composer [role="listbox"]';
+    const ol = '.agy-overlay';
+    const ov = '[data-testid="overview-panel-host-sibling"]';
+    const glassPopBg = mainTheme.aiCardBg || (isLight ? 'rgba(255,255,255,.66)' : `rgba(${overlayRgb},.68)`);
     const pillS = (sfx) => [
       `.surface-composer [data-testid="project-selector-trigger"]${sfx}`,
       `.surface-composer [data-testid="branch-pill-trigger"]${sfx}`,
@@ -1392,8 +1368,9 @@ ${ubP} body[data-agy-theme] ${ubS} .agy-user-bubble-frame,${ubP} ${ubS} .agy-use
 ${ubP} body[data-agy-theme] ${ubS} ${ubM},${ubP} ${ubS} ${ubM},body[data-agy-theme] .agy-shell .agy-user-bubble,.agy-shell ${ubM},.agy-shell .agy-user-bubble{background:${ubBg}!important;background-color:${ubBg}!important;background-image:none!important;backdrop-filter:none!important;border:1px solid ${isLight ? 'rgba(59,130,246,.28)' : 'rgba(96,165,250,.34)'}!important;border-radius:14px!important;padding:8px 16px!important;color:${ubInk}!important;box-shadow:${acShd}!important;overflow:visible!important;font-weight:450!important}
 ${ubP}[data-agy-bubble-fg] body[data-agy-theme] ${ubS} ${ubM},${ubP}[data-agy-bubble-fg] body[data-agy-theme] ${ubS} ${ubM} *,body[data-agy-theme] .agy-shell .agy-user-bubble *,.agy-shell ${ubM} *{color:${ubInk}!important}
 .surface-composer{background:${inputOuterBorder}!important;border-radius:${isLiquidGlass ? '20px' : '16px'}!important;padding:1.5px!important;box-shadow:${inputOuterShadow}!important;position:relative!important}
-${sc}{background:${inputCardBg}!important;backdrop-filter:none!important;border-radius:${isLiquidGlass ? '18.5px' : '14.5px'}!important;border:${inputInnerBorder}!important;box-shadow:${inputInnerShadow}!important;${isLight ? '--foreground:#0f172a;--secondary-foreground:#1e293b;--muted-foreground:#334155;--secondary:rgba(15,23,42,.08);--success:#15803d;--warning:#b45309;color:#0f172a!important;caret-color:#0f172a!important;' : ''}}
-${isLight ? `${sc} [contenteditable],${sc} textarea,${sc} input{color:#0f172a!important;caret-color:#0f172a!important}${sc} p.pointer-events-none{color:#475569!important;opacity:.86!important}${sc} .text-secondary-foreground:not([style*="color"]),${sc} .text-muted-foreground:not([style*="color"]),${sc} button:not(.bg-foreground):not([style*="color"]){color:#1e293b!important}.surface-composer ${sc} .bg-foreground{background-color:#0f172a!important;color:#f8fafc!important}.surface-composer ${sc} .bg-foreground button,.surface-composer ${sc} .bg-foreground svg{color:#f8fafc!important}${sc} .opacity-50{opacity:.72!important}${ml}{--foreground:#0f172a;--secondary-foreground:#1e293b;--muted-foreground:#475569;--card:rgba(255,255,255,.95);--secondary:rgba(15,23,42,.08);--accent:rgba(15,23,42,.08);--border:rgba(15,23,42,.14);background:rgba(255,255,255,.95)!important;border-color:rgba(15,23,42,.14)!important;color:#0f172a!important;box-shadow:0 12px 32px rgba(15,23,42,.14)!important}${ml} [role="option"]{color:#0f172a!important}${ml} [role="option"][aria-selected="true"]{background:rgba(15,23,42,.08)!important}${ml} .text-muted-foreground{color:#475569!important}` : ''}
+${sc}{background:${inputCardBg}!important;backdrop-filter:none!important;border-radius:${isLiquidGlass ? '18.5px' : '14.5px'}!important;border:${inputInnerBorder}!important;box-shadow:${inputInnerShadow}!important;${isLight ? `${lightTokens}--success:#15803d;--warning:#b45309;color:#0f172a!important;caret-color:#0f172a!important;` : ''}}
+${ol},${ov}{background:${glassPopBg}!important;border-color:${mainTheme.aiCardBorder || mainTheme.borderColor || (isLight ? 'rgba(15,23,42,.14)' : 'rgba(255,255,255,.14)')}!important;backdrop-filter:none!important;box-shadow:${acShd}!important}
+${isLight ? `${sc} [contenteditable],${sc} textarea,${sc} input{color:#0f172a!important;caret-color:#0f172a!important}${sc} p.pointer-events-none{color:#475569!important;opacity:.86!important}.surface-composer ${sc} .bg-foreground{background-color:#0f172a!important;color:#f8fafc!important}.surface-composer ${sc} .bg-foreground button,.surface-composer ${sc} .bg-foreground svg{color:#f8fafc!important}${sc} .opacity-50{opacity:.72!important}${lb},${ol},${ov},[role="tooltip"]{${lightTokens}--card:${glassPopBg};--popover:${glassPopBg};--muted:rgba(15,23,42,.08);--accent:rgba(15,23,42,.09);color:#0f172a!important}${lb},[role="tooltip"]{background:rgba(255,255,255,.94)!important;border-color:rgba(15,23,42,.14)!important;box-shadow:0 12px 32px rgba(15,23,42,.14)!important}${lb} [role="option"][aria-selected="true"],${ol} [role="menuitem"][data-highlighted],${ol} [role="menuitem"]:hover,${ov} button:hover{background:rgba(15,23,42,.09)!important}` : ''}
 ${pillS('')}{background:${pillBg}!important;color:${pillText}!important;border:1px solid ${pillBorder}!important;border-radius:9999px!important;font-weight:500!important;box-shadow:0 1px 6px rgba(0,0,0,.22)!important;margin:1px 2px!important;transition:background-color .15s ease,border-color .15s ease!important}
 ${pillS(':hover')}{background:${pillHoverBg}!important;border-color:${mainTheme.borderColor}!important;color:${pillText}!important}
 ${pillS(' *')}{color:${pillText}!important}
