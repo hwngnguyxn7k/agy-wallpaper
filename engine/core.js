@@ -1045,16 +1045,21 @@ ${mb}.agy-wp-closing ${md}{transform:translateY(8px) scale(.98);opacity:0}
     const hSel = `body[data-has-browser-hole="true"] ${S}[data-agy-wp-hole-active="1"]`;
     const nh = ':not([data-has-browser-hole="true"])';
     const lightTokens = '--foreground:#0f172a;--color-foreground:#0f172a;--secondary-foreground:#334155;--color-secondary-foreground:#334155;--muted-foreground:#64748b;--color-muted-foreground:#64748b;--secondary:rgba(15,23,42,.08);--color-secondary:rgba(15,23,42,.08);--border:rgba(15,23,42,.13);--color-border:rgba(15,23,42,.13);';
+    const sidebarBg = mainTheme.sidebarBg || 'rgba(10,14,24,.34)';
+    const chromeDarkOverlay = `background-image:var(--agy-wp-chrome-dark,none)${I};`;
+    const cardEdge = mainTheme.aiCardBorder || (l ? 'rgba(15,23,42,.15)' : 'rgba(255,255,255,.14)');
     const wpCss = `
 ${S}{position:relative${I};isolation:isolate${I};background-image:${fallbackPureBg}${I};${bgCov};image-rendering:auto${I}}
-.agy-sheet${ptGuard},.agy-inset-shell${ptGuard},.browser-hole-opaque${ptGuard},[data-side-panel-body="true"]${ptGuard},[class*="agy-inset-shell"]${ptGuard},[class*="--shell-canvas"]${ptGuard},${S} div.absolute.bottom-0.pointer-events-none,${S} [class*="z-50"] .pointer-events-none.right-full,${S} .bg-background${ptGuard}:not([data-selected="true"]):not([data-testid="new-conversation-button"]):not(.settings-modal-container):not(.settings-modal-container *):not(#agy-wp-modal-backdrop *):not([data-agy-management-page] *):not([data-agy-powertools-root] *):not([data-agy-wp-non-chat="1"] *){${trans}}
+${S} .agy-inset-shell{--card-edge:${cardEdge}${I}}
+.agy-sheet:not([data-sheet-inset="true"])${ptGuard},.agy-inset-shell${ptGuard},.browser-hole-opaque${ptGuard},[data-side-panel-body="true"]${ptGuard},[class*="agy-inset-shell"]${ptGuard},[class*="--shell-canvas"]${ptGuard},${S} div.absolute.bottom-0.pointer-events-none,${S} [class*="z-50"] .pointer-events-none.right-full,${S} .bg-background${ptGuard}:not([data-selected="true"]):not([data-testid="new-conversation-button"]):not(.settings-modal-container):not(.settings-modal-container *):not(#agy-wp-modal-backdrop *):not([data-agy-management-page] *):not([data-agy-powertools-root] *):not([data-agy-wp-non-chat="1"] *){${trans}}
+body:not([data-has-browser-hole="true"]) ${S} .agy-sheet[data-sheet-inset="true"]${ptGuard}{background-color:${sidebarBg}${I};${chromeDarkOverlay}backdrop-filter:none${I}}
 ${S} [data-main-content-body="true"][data-agy-wp-non-chat="1"]{background-color:var(--background,#0d0d0f)${I};background-image:none${I}}
-${mc}{position:relative${I};overflow:hidden${I};margin:0${I};border-radius:0${I};background:var(--agy-wp-chat-frost,transparent)${I};background-image:none${I};backdrop-filter:none${I};transition:background-color .2s ease${I}}
+${mc}{position:relative${I};overflow:hidden${I};background:var(--agy-wp-chat-frost,transparent)${I};${hasCustomMedia ? `background-image:none${I};` : `background-image:${fallbackPureBg}${I};${bgCov};`}backdrop-filter:none${I};transition:background-color .2s ease${I}}
 ${mc} > :not(#agy-wp-bg){position:relative;z-index:1}
-#agy-wp-bg{display:block${I};position:absolute${I};inset:0${I};width:100%${I};height:100%${I};z-index:0${I};pointer-events:none${I};overflow:hidden${I};contain:strict${I};margin:0${I};padding:0${I}}
+#agy-wp-bg{display:block${I};position:absolute${I};inset:0${I};width:100%${I};height:100%${I};border-radius:inherit${I};z-index:0${I};pointer-events:none${I};overflow:hidden${I};contain:strict${I};margin:0${I};padding:0${I}}
 #agy-wp-bg.agy-wp-hidden{display:none${I}}
 ${hSel}::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background-image:var(--agy-wp-chrome-dark,none),var(--agy-wp-ambient-bg,${fallbackPureBg});background-size:cover;background-position:center;background-repeat:no-repeat;clip-path:var(--agy-wp-hole-clip,none);will-change:transform}
-${hSel} > ${nh}:not([data-browser-hole]:not([data-browser-hole="false"])):not(.settings-modal-container),${hSel} .browser-hole-opaque${nh},${hSel} [data-pane-id]${nh},${hSel} [data-tiling-pane]${nh},${hSel} [data-main-content-header]${nh},${hSel} [data-side-panel-strip]${nh}{${trans}}
+${hSel} > ${nh}:not([data-browser-hole]:not([data-browser-hole="false"])):not(.settings-modal-container),${hSel} .agy-sheet${nh},${hSel} .browser-hole-opaque${nh},${hSel} [data-pane-id]${nh},${hSel} [data-tiling-pane]${nh},${hSel} [data-main-content-header]${nh},${hSel} [data-side-panel-strip]${nh}{${trans}}
 ${hSel} [data-main-content-body]${nh},${hSel} [data-side-panel-body]${nh}{box-shadow:none${I}}
 ${hSel} [data-split-sash]{background:rgba(56,189,248,.14)${I};background-image:none${I}}`;
 
@@ -1077,7 +1082,6 @@ ${hSel} [data-split-sash]{background:rgba(56,189,248,.14)${I};background-image:n
       ? (l ? '1px solid rgba(255,255,255,.55)' : '1px solid rgba(255,255,255,.16)')
       : isDefaultInput ? (l ? '1px solid rgba(15,23,42,.08)' : '1px solid rgba(255,255,255,.06)')
       : (bubbleTheme.innerBorder || '1px solid rgba(255,255,255,.07)');
-    const sidebarBg = mainTheme.sidebarBg || 'rgba(10,14,24,.34)';
     const sidebarActiveBg = mainTheme.sidebarActiveBg || (l ? 'rgba(37,99,235,.16)' : 'rgba(167,139,250,.22)');
     const btnBg = mainTheme.btnBg || 'rgba(24,32,54,.6)';
     const uiInk = mainTheme.uiTextColor || (l ? '#0f172a' : 'rgba(248,250,252,.96)');
@@ -1135,11 +1139,11 @@ ${sp}{background:${mainTheme.aiCardBg || `rgba(${overlayRgb},.72)`}${I};${l ? `c
 ${sp} pre{background:${preCodeBg}${I};border:1px solid ${spBdr}${I};border-radius:10px${I}}
 ${spb} h1,${spb} h2,${spb} h3,${spb} h4{${l ? `color:${uiInk}${I};` : ''}text-shadow:${l ? 'none' : '0 1px 6px rgba(0,0,0,.85)'}}`;
 
-    const chromeDarkOverlay = `background-image:var(--agy-wp-chrome-dark,none)${I};`;
     const tb = `${S} [class*="@container/titlebar"]`;
     const tbBar = `${tb} [data-testid="pane-titlebar-toolbar"]`;
     const headerCss = `
 ${S} [data-main-content-header],${tb}{background-color:${mainTheme.headerBg || 'rgba(10,14,24,.28)'}${I};${chromeDarkOverlay}backdrop-filter:none${I};border-bottom:1px solid ${mainTheme.headerBorder || 'rgba(167,139,250,.12)'}${I}}
+body:not([data-has-browser-hole="true"]) ${S} .agy-sheet[data-sheet-inset="true"] [data-main-content-header],body:not([data-has-browser-hole="true"]) ${S} .agy-sheet[data-sheet-inset="true"] [class*="@container/titlebar"]{${trans}border-bottom:none${I}}
 ${!l ? `${tb} [data-testid="breadcrumb-segment"],${tbBar} button,${tbBar} span{text-shadow:${uiShadow}}` : ''}
 ${tbBar} button.border{background:${l ? 'rgba(255,255,255,.56)' : 'rgba(6,11,24,.36)'}${I};border-color:${pillBorder}${I}}`;
 
