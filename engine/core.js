@@ -768,8 +768,8 @@
     if (isVideoMode) {
       if (blurVeilEl && blurVeilEl.style.opacity !== '0') blurVeilEl.style.opacity = '0';
       if (videoEl) {
-        const nextTr = `scale(${blurScale}) translateZ(0)`;
-        const nextFl = blurPx > 0 ? `blur(${blurPx}px)` : 'none';
+        const nextTr = blurPx > 0 ? `scale(${blurScale}) translateZ(0)` : '';
+        const nextFl = blurPx > 0 ? `blur(${blurPx}px)` : '';
         if (videoEl.style.transform !== nextTr) videoEl.style.transform = nextTr;
         if (videoEl.style.filter !== nextFl) videoEl.style.filter = nextFl;
       }
@@ -830,7 +830,7 @@
     if (!layer) {
       layer = document.createElement('agy-wp-bg');
       layer.id = 'agy-wp-bg';
-      layer.style.cssText = 'display:block;position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;overflow:hidden;contain:strict;isolation:isolate;transform:translateZ(0);background:transparent;';
+      layer.style.cssText = 'display:block;position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;overflow:hidden;contain:strict;isolation:isolate;background:transparent;';
       layer.innerHTML = `<video id="agy-wp-video" muted loop playsinline preload="auto" disablepictureinpicture disableremoteplayback style="${fillCss}transition:opacity .28s ease;"></video><img id="agy-wp-img" alt="" style="${fillCss}transition:opacity .25s ease;" /><div id="agy-wp-blur-veil" style="${veilCss}"></div><div id="agy-wp-scrim" style="position:absolute;inset:0;pointer-events:none;z-index:2;transition:background-color .2s ease,opacity .25s ease;"></div>`;
       chatBody.insertBefore(layer, chatBody.firstChild);
     }
@@ -1061,7 +1061,7 @@ body:not([data-has-browser-hole="true"]) ${S} .agy-sheet[data-sheet-inset="true"
 ${S} [data-main-content-body="true"][data-agy-wp-non-chat="1"]{background-color:var(--background,#0d0d0f)${I};background-image:none${I}}
 ${mc}{position:relative${I};overflow:hidden${I};background:var(--agy-wp-chat-frost,transparent)${I};${hasCustomMedia ? `background-image:none${I};` : `background-image:${fallbackPureBg}${I};${bgCov};`}backdrop-filter:none${I};transition:background-color .2s ease${I}}
 ${mc} > :not(#agy-wp-bg){position:relative;z-index:1}
-#agy-wp-bg{display:block${I};position:absolute${I};inset:0${I};width:100%${I};height:100%${I};border-radius:inherit${I};z-index:0${I};pointer-events:none${I};overflow:hidden${I};contain:strict${I};isolation:isolate${I};transform:translateZ(0)${I};margin:0${I};padding:0${I}}
+#agy-wp-bg{display:block${I};position:absolute${I};inset:0${I};width:100%${I};height:100%${I};border-radius:inherit${I};z-index:0${I};pointer-events:none${I};overflow:hidden${I};contain:strict${I};isolation:isolate${I};margin:0${I};padding:0${I}}
 #agy-wp-bg.agy-wp-hidden{display:none${I}}
 ${hSel}::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background-image:var(--agy-wp-chrome-dark,none),var(--agy-wp-ambient-bg,${fallbackPureBg});background-size:cover;background-position:center;background-repeat:no-repeat;clip-path:var(--agy-wp-hole-clip,none);will-change:transform}
 ${hSel} > ${nh}:not([data-browser-hole]:not([data-browser-hole="false"])):not(.settings-modal-container),${hSel} .agy-sheet${nh},${hSel} .browser-hole-opaque${nh},${hSel} [data-pane-id]${nh},${hSel} [data-tiling-pane]${nh},${hSel} [data-main-content-header]${nh},${hSel} [data-side-panel-strip]${nh}{${trans}}
@@ -1248,9 +1248,10 @@ ${sharedStudioAndBtnCss}`);
 
   function stopTimersAndObservers() {
     clearTitleBarTimers();
-    for (const k of ['saveTimer', 'blurTimer', 'tickTimer']) {
+    for (const k of ['saveTimer', 'blurTimer', 'tickTimer', 'cardTimer']) {
       if (R[k]) { clearTimeout(R[k]); R[k] = 0; }
     }
+    if (R.cardIdle && typeof cancelIdleCallback === 'function') { cancelIdleCallback(R.cardIdle); R.cardIdle = 0; }
     if (R.tickRaf) { cancelAnimationFrame(R.tickRaf); R.tickRaf = 0; }
     for (const k of ['shellRo', 'observer']) {
       if (R[k]) { try { R[k].disconnect(); } catch (e) {} R[k] = null; }
@@ -1480,7 +1481,21 @@ ${sharedStudioAndBtnCss}`);
     if (force || shellChanged || holeAttrChanged) syncShellMetrics();
   }
 
-  function tick(forceMetrics = false, hasAddedEl = true) {
+  function scheduleAgentCardSync() {
+    if (R.cardIdle || R.cardTimer) return;
+    const run = () => {
+      R.cardIdle = 0;
+      R.cardTimer = 0;
+      if (!R.nonChat && getState().modEnabled) syncAgentResponseCards();
+    };
+    if (typeof requestIdleCallback === 'function') {
+      R.cardIdle = requestIdleCallback(run, { timeout: 200 });
+    } else {
+      R.cardTimer = setTimeout(run, 0);
+    }
+  }
+
+  function tick(forceMetrics = false, hasAddedEl = true, chatMutated = true) {
     const st = getState();
     injectSidebarButton();
     if (!st.modEnabled) return;
@@ -1497,30 +1512,42 @@ ${sharedStudioAndBtnCss}`);
     }
     if (forceMetrics || hasAddedEl) {
       hookSidebarScroll();
-      if (!isNonChat) syncMarkdownTableWrappers();
+      if (!isNonChat && (forceMetrics || chatMutated)) syncMarkdownTableWrappers();
     }
     hookShellMetrics(forceMetrics);
-    if (!isNonChat) syncAgentResponseCards();
+    if (!isNonChat && (forceMetrics || chatMutated)) scheduleAgentCardSync();
   }
 
   function scheduleTick(mutations) {
-    let attrChanged = false, hasAddedEl = false;
+    let attrChanged = false, hasAddedEl = false, chatMutated = false;
     if (Array.isArray(mutations)) {
       for (let i = 0; i < mutations.length; i++) {
         const m = mutations[i];
         if (m.type === 'attributes') { attrChanged = true; break; }
-        if (!hasAddedEl && m.addedNodes && m.addedNodes.length) {
+        if (m.addedNodes && m.addedNodes.length) {
           for (let j = 0; j < m.addedNodes.length; j++) {
-            if (m.addedNodes[j].nodeType === 1) { hasAddedEl = true; break; }
+            if (m.addedNodes[j].nodeType === 1) {
+              hasAddedEl = true;
+              if (!chatMutated) {
+                const t = m.target;
+                if (t && t.nodeType === 1 && (t.closest('[data-main-content-body="true"]') || t.querySelector('[data-main-content-body="true"]'))) {
+                  chatMutated = true;
+                }
+              }
+              break;
+            }
           }
         }
       }
     }
     if (hasAddedEl) R.addedEl = true;
+    if (chatMutated) R.chatMutated = true;
     const runScheduled = (force) => {
       const added = Boolean(R.addedEl);
+      const chat = Boolean(R.chatMutated);
       R.addedEl = false;
-      tick(force, added);
+      R.chatMutated = false;
+      tick(force, added, chat);
     };
     if (attrChanged) {
       R.forceMetrics = true;
