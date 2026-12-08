@@ -22,9 +22,9 @@
 ## Tính năng chính
 
 - **Hình nền Ảnh & Video động (`≤ 150 MB`):** Hỗ trợ `JPG`, `PNG`, `WebP`, `AVIF`, `GIF`, `MP4`, `WebM`, `MOV`. Tự động **tắt track âm thanh MP4/MOV không mất chất lượng** (vá ISO-BMFF `soun` → `free` khi tải lên & khởi động), phát mượt qua `HTTP Range 206` và **tự tạm dừng bằng Win32 `SetWinEventHook`** khi thu nhỏ, chuyển Virtual Desktop hoặc bị cửa sổ khác che kín *(vẫn phát khi click Taskbar / chia đôi màn hình)*.
-- **Khung bo góc `12px` liền mạch + Ambient Blur không tốn GPU:** Ảnh/video phủ kín khung chat bo góc `12px` chuẩn gốc Antigravity; toàn bộ lớp chrome (Sidebar, Header, viền inset) dùng chung một bề mặt kính liền mạch không có đường nối và lớp mờ môi trường pre-baked đồng bộ tông màu — **`0` live `backdrop-filter: blur()`**.
+- **Khung bo góc `12px` liền mạch + Ambient Blur không tốn GPU:** Ảnh/video phủ kín khung chat bo góc `12px` chuẩn gốc Antigravity; toàn bộ lớp chrome (Sidebar, Header, viền inset) dùng chung một bề mặt kính liền mạch không có đường nối và ảnh mờ môi trường pre-baked **`768px` PNG lossless + Bayer `4×4` dithering** mịn không rỗ khối — **`0` live `backdrop-filter: blur()`**.
 - **Tự điều chỉnh tương phản theo hình nền:** Chế độ **Đồng bộ màu theo nền** đo độ sáng và độ rối chi tiết theo **3 vùng** (Header / Sidebar / Chat), tự chuyển nền kính **Tối / Sáng**, cân chỉnh độ đục từng vùng và chuẩn hóa màu nhấn đạt **WCAG AA (`≥ 4.5:1`)**.
-- **Chủ đề & Khung nhập liệu gọn nhẹ:** 4 preset thuần CSS (`Midnight Obsidian`, `Aurora Violet`, `Warm Amber`, `Daylight Crystal`), 3 kiểu khung nhập (**Mặc định**, **Kính trong**, **Liquid Glass**), thanh trượt **Độ sáng nền (`0–100%`)** và **Độ mờ khung chat (`0–100%`)** cập nhật tức thì qua biến CSS.
+- **Chủ đề & Khung nhập liệu gọn nhẹ:** 4 preset thuần CSS (`Midnight Obsidian`, `Aurora Violet`, `Warm Amber`, `Daylight Crystal`), 3 kiểu khung nhập (**Mặc định**, **Kính trong**, **Liquid Glass** viền liền `1px` tối ưu tương phản chữ cho cả nền tối & sáng), thanh trượt **Độ sáng nền (`0–100%`)** và **Độ mờ khung chat (`0–100%`)** cập nhật tức thì qua biến CSS.
 - **Wallpaper Studio trực quan (VI / EN):** Mở nhanh bằng nút icon trên thanh tiêu đề (bên trái `⋮`), kéo-thả ảnh/video vào thư viện hợp nhất, công tắc **Bật / Tắt Mod** tức thì, xuất/nhập cấu hình JSON.
 
 ## Cài đặt nhanh
@@ -68,11 +68,11 @@ Số liệu đo trực tiếp trên Windows với Antigravity đang chạy nền
 
 | Hạng mục | Bản cũ (Node/Python) | Rust gốc (`upstream`) | `agy-wallpaper` |
 | :--- | :--- | :--- | :--- |
-| **Working Set RAM daemon** | `63.06 MB` | `1.62 – 1.64 MB` | **`0.34 – 0.94 MB`** |
+| **Working Set RAM daemon** | `63.06 MB` | `1.62 – 1.64 MB` | **`0.34 – 0.78 MB`** *(đo thực tế `0.75 MB`)* |
 | **CPU daemon khi đứng yên** | — | — | **`0.000%`** *(Win32 `SetWinEventHook`)* |
-| **Payload (`dist/*.js`)** | `1,744.2 KB` | `278.6 KB` | **`72.5 KB`** + **`43.1 KB`** Studio *(lazy)* |
-| **`<style>` active** | `53,020 B` | `22,610 B` | **`~24.0 KB`** *(`0` re-parse khi kéo slider)* |
-| **Khung hình UI / Kéo slider** | — | — | **`141.4 FPS`** (`0` jank, `0` dropped) · **`0.52 ms`** |
+| **Payload (`dist/*.js`)** | `1,744.2 KB` | `278.6 KB` | **`73.8 KB`** + **`43.1 KB`** Studio *(lazy)* |
+| **`<style>` active** | `53,020 B` | `22,610 B` | **`24.8 – 27.1 KB`** *(`0` re-parse khi kéo slider)* |
+| **Khung hình UI / Kéo slider** | — | — | **`144.2 FPS`** (`0` dropped video) · **`0.59 ms`** |
 | **Live `backdrop-filter: blur()` & `:has()`** | `1` / `7` | `0` / `0` | **`0` / `0`** |
 
 ## Lệnh CLI & Cấu hình

@@ -22,9 +22,9 @@
 ## Key Features
 
 - **Live & Static Wallpapers (`≤ 150 MB`):** Supports `JPG`, `PNG`, `WebP`, `AVIF`, `GIF`, `MP4`, `WebM`, and `MOV`. Automatically **strips MP4/MOV audio tracks losslessly** (in-place ISO-BMFF `soun` → `free` patch on upload & startup), streams smoothly over `HTTP Range 206`, and **auto-pauses via Win32 `SetWinEventHook`** when minimized, moved to another Virtual Desktop, or fully occluded *(keeps playing on Taskbar clicks or split-screen)*.
-- **Seamless `12px` Inset Frame + Zero-GPU Ambient Blur:** Wallpapers fill Antigravity's native `12px` rounded inset viewport while the entire chrome layer (Sidebar, Titlebar, and inset frame) shares one continuous seam-free glass surface with a pre-baked ambient blur — **`0` live `backdrop-filter: blur()`**.
+- **Seamless `12px` Inset Frame + Zero-GPU Ambient Blur:** Wallpapers fill Antigravity's native `12px` rounded inset viewport while the entire chrome layer (Sidebar, Titlebar, and inset frame) shares one continuous seam-free glass surface backed by a pre-baked **`768px` lossless PNG + Bayer `4×4` dithered** ambient blur — **`0` live `backdrop-filter: blur()`**.
 - **Adaptive Wallpaper Contrast:** **Sync with Wallpaper** measures luminance and detail clutter across **3 independent zones** (Header / Sidebar / Chat), automatically switches **Dark / Light** glass, adapts per-zone glass opacity, and enforces **WCAG AA (`≥ 4.5:1`)** accent contrast.
-- **Themes & Composer Styles:** 4 pure-CSS presets (`Midnight Obsidian`, `Aurora Violet`, `Warm Amber`, `Daylight Crystal`), 3 composer styles (**Default**, **Glass**, **Liquid Glass**), plus instant **Background Brightness (`0–100%`)** and **Chat Blur (`0–100%`)** sliders driven by lightweight CSS variables.
+- **Themes & Composer Styles:** 4 pure-CSS presets (`Midnight Obsidian`, `Aurora Violet`, `Warm Amber`, `Daylight Crystal`), 3 composer styles (**Default**, **Glass**, and seamless `1px`-rim **Liquid Glass** with high-contrast dark & light typography), plus instant **Background Brightness (`0–100%`)** and **Chat Blur (`0–100%`)** sliders driven by lightweight CSS variables.
 - **Bilingual Wallpaper Studio (EN / VI):** Accessible from the titlebar icon (left of `⋮`) with a unified drag-and-drop media library, instant **Mod ON / OFF** toggle, and JSON config import/export.
 
 ## Quick Start
@@ -68,11 +68,11 @@ Measured live on Windows against an Antigravity window playing a `1080p` video w
 
 | Metric | Legacy (Node/Python) | Upstream Rust | `agy-wallpaper` |
 | :--- | :--- | :--- | :--- |
-| **Daemon Working Set RAM** | `63.06 MB` | `1.62 – 1.64 MB` | **`0.34 – 0.94 MB`** |
+| **Daemon Working Set RAM** | `63.06 MB` | `1.62 – 1.64 MB` | **`0.34 – 0.78 MB`** *(`0.75 MB` live)* |
 | **Daemon idle CPU** | — | — | **`0.000%`** *(Win32 `SetWinEventHook`)* |
-| **Payload (`dist/*.js`)** | `1,744.2 KB` | `278.6 KB` | **`72.5 KB`** + **`43.1 KB`** Studio *(lazy)* |
-| **Active `<style>`** | `53,020 B` | `22,610 B` | **`~24.0 KB`** *(`0` slider reparses)* |
-| **UI Framerate / Slider Drag** | — | — | **`141.4 FPS`** (`0` jank, `0` dropped) · **`0.52 ms`** |
+| **Payload (`dist/*.js`)** | `1,744.2 KB` | `278.6 KB` | **`73.8 KB`** + **`43.1 KB`** Studio *(lazy)* |
+| **Active `<style>`** | `53,020 B` | `22,610 B` | **`24.8 – 27.1 KB`** *(`0` slider reparses)* |
+| **UI Framerate / Slider Drag** | — | — | **`144.2 FPS`** (`0` dropped video) · **`0.59 ms`** |
 | **Live `backdrop-filter: blur()` & `:has()`** | `1` / `7` | `0` / `0` | **`0` / `0`** |
 
 ## CLI & Configuration
