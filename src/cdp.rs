@@ -33,9 +33,8 @@ pub struct VerifyOutcome {
 pub const INSPECT_EXPR: &str = r#"(() => {
     const styleEl = document.getElementById('agy-wp-style');
     const shellEl = document.querySelector('.agy-shell');
-    const mainGrid = document.querySelector('div.flex.h-full.flex-col.overflow-hidden.relative > div.flex.flex-1.flex-row.overflow-hidden.relative');
-    const projPill = document.querySelector('[data-testid="project-selector-trigger"]');
-    const envPill = document.querySelector('[aria-label="Select Environment"]');
+    const insetShell = shellEl ? shellEl.querySelector('.agy-inset-shell') : null;
+    const mainBody = shellEl ? shellEl.querySelector('[data-main-content-body="true"]') : null;
     const scrollers = Array.from(document.querySelectorAll('.overflow-y-auto, [data-main-content-body], [data-side-panel-body]'));
     const liveBlurScrollers = scrollers.filter((el) => /blur\(/i.test(getComputedStyle(el).backdropFilter || ''));
     const shellBackdrop = shellEl ? (getComputedStyle(shellEl).backdropFilter || 'none') : 'none';
@@ -54,9 +53,8 @@ pub const INSPECT_EXPR: &str = r#"(() => {
         shellBgImagePresent: shellEl ? getComputedStyle(shellEl).backgroundImage !== 'none' : false,
         hasBrowserHole: document.body.dataset.hasBrowserHole || null,
         shellHoleActive: shellEl ? shellEl.getAttribute('data-agy-wp-hole-active') : null,
-        mainGridFound: Boolean(mainGrid),
-        projectPillBg: projPill ? getComputedStyle(projPill).backgroundColor : null,
-        envPillBg: envPill ? getComputedStyle(envPill).backgroundColor : null,
+        insetShellFound: Boolean(insetShell),
+        mainBodyFound: Boolean(mainBody),
         scrollerCount: scrollers.length,
         liveBlurScrollerCount: liveBlurScrollers.length,
         hasLiveBlurRule,
@@ -65,7 +63,7 @@ pub const INSPECT_EXPR: &str = r#"(() => {
         styleHasLiveBlur,
         modalHasLiveBlur,
         settingsTriggerPresent: Boolean(document.getElementById('agy-wp-sidebar-btn')),
-        composerPresent: Boolean(document.querySelector('.surface-composer, div.relative.flex.flex-col.rounded-lg.border')),
+        composerPresent: Boolean(document.querySelector('.surface-composer')),
     };
 })()"#;
 

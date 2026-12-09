@@ -52,7 +52,6 @@
   }
 
   const STORAGE_THEME = 'agy_wp_theme_v1';
-  const STORAGE_BUBBLE = 'agy_wp_bubble_v1';
   const STORAGE_INPUT = 'agy_wp_input_v1';
   const STORAGE_BRIGHTNESS = 'agy_wp_brightness_v1';
   const STORAGE_CHAT_BLUR = 'agy_wp_chat_blur_v1';
@@ -233,8 +232,6 @@
     const init = window.__AGY_WP_INITIAL_CONFIG__ || {};
     const rawTheme = lsGet(STORAGE_THEME) || init.themeName || DEFAULT_THEME_KEY;
     const themeName = THEMES[rawTheme] ? rawTheme : DEFAULT_THEME_KEY;
-    const rawBubble = lsGet(STORAGE_BUBBLE) || init.bubbleName || themeName;
-    const bubbleName = THEMES[rawBubble] ? rawBubble : themeName;
     const rawInput = lsGet(STORAGE_INPUT) || init.inputStyle || 'glass';
     const inputStyle = INPUT_STYLES[rawInput] ? rawInput : 'glass';
     const brightness = clampInt(lsGet(STORAGE_BRIGHTNESS) ?? init.brightness, 0, 100, 75);
@@ -253,7 +250,7 @@
     const autoColor = rawAuto !== null ? rawAuto === 'true' : Boolean(init.autoColor);
 
     return (R.stateCache = {
-      themeName, bubbleName, inputStyle, brightness, chatBlur, modEnabled, wpEnabled: modEnabled, wpMode,
+      themeName, inputStyle, brightness, chatBlur, modEnabled, wpEnabled: modEnabled, wpMode,
       customWp, customVideo,
       savedImages: getMediaLibrary('image', init, customWp),
       savedVideos: getMediaLibrary('video', init, customVideo),
@@ -568,14 +565,13 @@
     const [sr, sg, sb] = p.secondary;
     const [br, bg, bb] = p.base;
     const l = Boolean(p.isLight);
-    const z = p.zones || { top: { y: 0.2, std: 0.1 }, left: { y: 0.2, std: 0.1 }, center: { y: 0.2, std: 0.1 }, avgY: 0.2 };
+    const z = p.zones || { chrome: { y: 0.2, std: 0.1 }, center: { y: 0.2, std: 0.1 }, avgY: 0.2 };
     const pRgb = `${pr},${pg},${pb}`, sRgb = `${sr},${sg},${sb}`, oRgb = `${br},${bg},${bb}`;
     const rg = (c, a) => `rgba(${c},${a})`;
     const lift = (dr, dg, db, a) => `rgba(${Math.min(255, br + dr)},${Math.min(255, bg + dg)},${Math.min(255, bb + db)},${a})`;
     const zoneA = (zn, loL, kL, sL, hiL, loD, kD, sD, hiD) =>
       l ? clampF(loL + (1 - zn.y) * kL + zn.std * sL, loL, hiL) : clampF(loD + zn.y * kD + zn.std * sD, loD, hiD);
-    const hA = zoneA(z.top, 0.44, 0.38, 0.32, 0.82, 0.24, 0.44, 0.35, 0.66);
-    const sA = zoneA(z.left, 0.48, 0.38, 0.32, 0.84, 0.26, 0.44, 0.35, 0.68);
+    const sA = zoneA(z.chrome || z.left || z.center, 0.48, 0.38, 0.32, 0.84, 0.26, 0.44, 0.35, 0.68);
     const cA = zoneA(z.center, 0.56, 0.18, 0.16, 0.74, 0.58, 0.32, 0.28, 0.86);
     const iA = zoneA(z.center, 0.60, 0.28, 0.22, 0.86, 0.46, 0.32, 0.25, 0.78);
     const bA = l ? clampF(0.12 + z.center.std * 0.35, 0.12, 0.26) : clampF(0.18 + z.center.std * 0.45, 0.18, 0.36);
@@ -584,14 +580,10 @@
       primary: rgbToHex(pr, pg, pb),
       secondary: rgbToHex(sr, sg, sb),
       glow: rg(pRgb, l ? 0.2 : 0.28),
-      bg: l
-        ? `linear-gradient(145deg,rgba(255,255,255,.92) 0%,${rg(oRgb, 0.96)} 100%)`
-        : `linear-gradient(145deg,${lift(12, 10, 14, 0.88)} 0%,${rg(oRgb, 0.94)} 100%)`,
       frameBg: `linear-gradient(135deg,${rg(pRgb, l ? 0.58 : 0.74)} 0%,${rg(sRgb, l ? 0.44 : 0.52)} 55%,${rg(pRgb, l ? 0.52 : 0.66)} 100%)`,
       uiTextColor: l ? '#0f172a' : 'rgba(248,250,252,.96)',
       uiMutedColor: l ? '#334155' : 'rgba(241,245,249,.88)',
       borderColor: rg(pRgb, l ? 0.3 : 0.38),
-      innerBorder: l ? '1px solid rgba(15,23,42,.1)' : `1px solid ${rg(pRgb, 0.2)}`,
       overlayRgb: oRgb,
       pureBg: l
         ? `radial-gradient(circle at 75% 22%,${rg(pRgb, 0.2)} 0%,transparent 54%),radial-gradient(circle at 18% 82%,${rg(sRgb, 0.14)} 0%,transparent 50%),linear-gradient(160deg,#f8fafc 0%,rgb(${oRgb}) 100%)`
@@ -599,17 +591,13 @@
       sidebarBg: rg(oRgb, sA),
       sidebarHoverBg: rg(pRgb, l ? 0.12 : 0.16),
       sidebarActiveBg: rg(pRgb, l ? 0.18 : 0.24),
-      sidebarEnhanceText: true,
       aiCardBg: rg(oRgb, cA),
       aiCardBorder: l ? `rgba(15,23,42,${bA})` : rg(pRgb, bA),
-      headerBg: rg(oRgb, hA),
-      headerBorder: l ? 'rgba(15,23,42,.1)' : rg(pRgb, 0.16),
       btnBg: l ? 'rgba(255,255,255,.78)' : lift(18, 16, 22, 0.62),
       inputGlassBg: rg(oRgb, iA),
       modalBg: rg(l ? '15,23,42' : oRgb, 0.96),
       modalHeaderBg: l ? 'rgba(22,32,54,.92)' : lift(8, 8, 12, 0.92),
-      cardBg: l ? 'rgba(20,30,50,.84)' : lift(6, 6, 10, 0.82),
-      zoneMetrics: { avgY: +z.avgY.toFixed(2), hA, sA, cA, iA, isLight: l }
+      zoneMetrics: { avgY: +z.avgY.toFixed(2), sA, cA, iA, isLight: l }
     };
   }
 
@@ -634,7 +622,7 @@
         c.width = c.height = 0;
 
         const buckets = Array.from({ length: 18 }, () => ({ w: 0, hSin: 0, hCos: 0, s: 0, l: 0 }));
-        const zTop = [0, 0, 0], zLeft = [0, 0, 0], zMid = [0, 0, 0];
+        const zChrome = [0, 0, 0], zMid = [0, 0, 0];
         let rSum = 0, gSum = 0, bSum = 0, ySum = 0, pxCount = 0;
         for (let py = 0; py < h; py++) {
           for (let px = 0; px < w; px++) {
@@ -644,9 +632,8 @@
             const yN = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
             ySum += yN;
             const y2 = yN * yN;
-            if (py < 4) { zTop[0] += yN; zTop[1] += y2; zTop[2]++; }
-            if (px < 11) { zLeft[0] += yN; zLeft[1] += y2; zLeft[2]++; }
-            if (py >= 4 && px >= 11) { zMid[0] += yN; zMid[1] += y2; zMid[2]++; }
+            if (py < 4 || px < 11) { zChrome[0] += yN; zChrome[1] += y2; zChrome[2]++; }
+            else { zMid[0] += yN; zMid[1] += y2; zMid[2]++; }
             const [hue, sat, lum] = rgbToHsl(r, g, b);
             if (sat < 0.14 || lum < 0.08 || lum > 0.92) continue;
             const weight = (sat * sat) * (1 - Math.abs(lum - 0.52) * 1.1);
@@ -663,7 +650,7 @@
           return { y, std: z[2] ? Math.sqrt(Math.max(0, z[1] / z[2] - y * y)) : 0 };
         };
         const avgY = pxCount ? ySum / pxCount : 0.2;
-        const zones = { top: zStat(zTop), left: zStat(zLeft), center: zStat(zMid), avgY };
+        const zones = { chrome: zStat(zChrome), center: zStat(zMid), avgY };
         const isLight = avgY > 0.66;
         const ranked = buckets.filter((bk) => bk.w > 0).sort((a, b) => b.w - a.w);
         const [avgH, avgS] = rgbToHsl(pxCount ? rSum / pxCount : 16, pxCount ? gSum / pxCount : 18, pxCount ? bSum / pxCount : 28);
@@ -902,7 +889,7 @@
           ? window.__AGY_WP_VIDEO_FRAME__
           : captureVideoFrame(videoEl, wpVideoUrl);
         if (frame) {
-          syncAmbientBlur(frame, curTheme.sidebarBg || curTheme.headerBg || '', delay);
+          syncAmbientBlur(frame, curTheme.sidebarBg || '', delay);
           if (curSt.autoColor && curSt.customVideo && !(R.paletteCache instanceof Map && R.paletteCache.has(curSt.customVideo))) {
             extractPaletteFromImage(frame, curSt.customVideo, () => {
               if (getState().autoColor && getState().modEnabled) applyConfig({}, { skipSave: true });
@@ -941,7 +928,7 @@
       } else {
         imgEl.style.opacity = '1';
       }
-      syncAmbientBlur(wpImageUrl, mainTheme.sidebarBg || mainTheme.headerBg || '', deferMs);
+      syncAmbientBlur(wpImageUrl, mainTheme.sidebarBg || '', deferMs);
     }
   }
 
@@ -955,13 +942,12 @@
     else if (overrides.wpEnabled !== undefined) st.modEnabled = Boolean(overrides.wpEnabled);
     st.wpEnabled = st.modEnabled;
     if (!THEMES[st.themeName]) st.themeName = DEFAULT_THEME_KEY;
-    if (!THEMES[st.bubbleName]) st.bubbleName = st.themeName;
     if (!INPUT_STYLES[st.inputStyle]) st.inputStyle = 'glass';
 
     if (hasOverrides || !R.storageSynced) {
       R.storageSynced = true;
       for (const [k, sk] of [
-        ['themeName', STORAGE_THEME], ['bubbleName', STORAGE_BUBBLE], ['inputStyle', STORAGE_INPUT],
+        ['themeName', STORAGE_THEME], ['inputStyle', STORAGE_INPUT],
         ['brightness', STORAGE_BRIGHTNESS], ['chatBlur', STORAGE_CHAT_BLUR], ['modEnabled', STORAGE_MOD_ENABLED], ['wpMode', STORAGE_WP_MODE]
       ]) {
         if (!hasOverrides || st[k] !== prev[k]) lsSet(sk, String(st[k]));
@@ -989,7 +975,6 @@
     }
 
     const mainTheme = getEffectiveTheme(st);
-    const bubbleTheme = st.autoColor ? mainTheme : (THEMES[st.bubbleName] || mainTheme);
 
     let styleEl = byId('agy-wp-style');
     if (!styleEl) {
@@ -1072,7 +1057,7 @@ ${mb}.agy-wp-closing ${md}{transform:translateY(8px) scale(.98);opacity:0}
     const wpCss = `
 ${S}{position:relative${I};isolation:isolate${I};background-image:${fallbackPureBg}${I};${bgCov};image-rendering:auto${I}}
 ${S} .agy-inset-shell{--card-edge:${cardEdge}${I}}
-.agy-sheet${ptGuard},.agy-inset-shell${ptGuard},.browser-hole-opaque${ptGuard},[data-side-panel-body="true"]${ptGuard},[class*="--shell-canvas"]${ptGuard},${S} div.absolute.bottom-0.pointer-events-none,${S} [class*="z-50"] .pointer-events-none.right-full,${S} .bg-background${ptGuard}:not([data-selected="true"]):not([data-testid="new-conversation-button"]):not(.settings-modal-container):not(.settings-modal-container *):not(#agy-wp-modal-backdrop *):not([data-agy-management-page] *):not([data-agy-powertools-root] *):not([data-agy-wp-non-chat="1"] *){${trans}}
+.agy-sheet${ptGuard},.agy-inset-shell${ptGuard},.browser-hole-opaque${ptGuard},[data-side-panel-body="true"]${ptGuard},[class*="--shell-canvas"]${ptGuard},${S} div.absolute.bottom-0.pointer-events-none,${S} .bg-background${ptGuard}:not([data-selected="true"]):not([data-testid="new-conversation-button"]):not(.settings-modal-container):not(.settings-modal-container *):not(#agy-wp-modal-backdrop *):not([data-agy-management-page] *):not([data-agy-powertools-root] *):not([data-agy-wp-non-chat="1"] *){${trans}}
 body:not([data-has-browser-hole="true"]) ${S} .agy-inset-shell${ptGuard}{background-color:${sidebarBg}${I};${chromeDarkOverlay}backdrop-filter:none${I}}
 ${S} [data-main-content-body="true"][data-agy-wp-non-chat="1"]{background-color:var(--background,#0d0d0f)${I};background-image:none${I}}
 ${mc}{position:relative${I};overflow:hidden${I};background:var(--agy-wp-chat-frost,transparent)${I};${hasCustomMedia ? `background-image:none${I};` : `background-image:${fallbackPureBg}${I};${bgCov};`}backdrop-filter:none${I};transition:background-color .2s ease${I}}
@@ -1089,17 +1074,16 @@ ${hSel} [data-split-sash]{background:rgba(56,189,248,.14)${I};background-image:n
     const inputCardBg = isLiquidGlass
       ? (l ? 'linear-gradient(180deg,rgba(255,255,255,.72),rgba(248,250,255,.56) 52%,rgba(240,246,255,.64))' : 'linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,.06) 42%,rgba(12,16,28,.30))')
       : isDefaultInput ? (l ? 'rgba(255,255,255,.9)' : 'rgba(18,20,26,.9)')
-      : (bubbleTheme.inputGlassBg || 'rgba(14,18,30,.58)');
+      : (mainTheme.inputGlassBg || 'rgba(14,18,30,.58)');
     const inputOuterBorder = isLiquidGlass
       ? (l ? 'linear-gradient(155deg,rgba(255,255,255,.92),rgba(148,163,184,.34) 45%,rgba(255,255,255,.78))' : 'linear-gradient(155deg,rgba(255,255,255,.56),rgba(255,255,255,.16) 38%,rgba(255,255,255,.10) 66%,rgba(255,255,255,.38))')
-      : isDefaultInput ? (l ? 'rgba(15,23,42,.14)' : 'rgba(255,255,255,.12)') : bubbleTheme.frameBg;
+      : isDefaultInput ? (l ? 'rgba(15,23,42,.14)' : 'rgba(255,255,255,.12)') : mainTheme.frameBg;
     const inputOuterShadow = isLiquidGlass
       ? (l ? '0 10px 30px rgba(15,23,42,.12),0 0 0 .5px rgba(15,23,42,.10)' : '0 12px 34px rgba(0,0,0,.34),0 0 0 .5px rgba(255,255,255,.14)')
-      : isDefaultInput ? '0 4px 16px rgba(0,0,0,.26)' : `0 6px 24px rgba(0,0,0,.42),0 0 14px ${bubbleTheme.glow}`;
+      : isDefaultInput ? '0 4px 16px rgba(0,0,0,.26)' : `0 6px 24px rgba(0,0,0,.42),0 0 14px ${mainTheme.glow}`;
     const inputInnerShadow = isLiquidGlass
       ? (l ? 'inset 0 1px 1px rgba(255,255,255,.85),inset 0 -1px 1px rgba(15,23,42,.08)' : 'inset 0 1px 1px rgba(255,255,255,.34),inset 0 -1px 1px rgba(255,255,255,.10),inset 0 14px 22px -16px rgba(255,255,255,.22)')
       : 'none';
-    const inputInnerBorder = 'none';
     const sidebarActiveBg = mainTheme.sidebarActiveBg || (l ? 'rgba(37,99,235,.16)' : 'rgba(167,139,250,.22)');
     const btnBg = mainTheme.btnBg || 'rgba(24,32,54,.6)';
     const uiInk = mainTheme.uiTextColor || (l ? '#0f172a' : 'rgba(248,250,252,.96)');
@@ -1112,7 +1096,7 @@ ${hSel} [data-split-sash]{background:rgba(56,189,248,.14)${I};background-image:n
     const preCodeBg = `rgba(${overlayRgb},${l ? '.72' : '.56'})`;
 
     const sb = `${S} .bg-sidebar`;
-    const sidebarEnhanceCss = (!l && mainTheme.sidebarEnhanceText)
+    const sidebarEnhanceCss = !l
       ? `${sb} a,${sb} span,${sb} button{text-shadow:0 1px 3px rgba(0,0,0,.88)}`
       : '';
 
@@ -1160,16 +1144,15 @@ ${spb} h1,${spb} h2,${spb} h3,${spb} h4{${l ? `color:${uiInk}${I};` : ''}text-sh
     const tb = `${S} [class*="@container/titlebar"]`;
     const tbBar = `${tb} [data-testid="pane-titlebar-toolbar"]`;
     const headerCss = `
-${S} [data-main-content-header],${tb}{background-color:${mainTheme.headerBg || 'rgba(10,14,24,.28)'}${I};${chromeDarkOverlay}backdrop-filter:none${I};border-bottom:1px solid ${mainTheme.headerBorder || 'rgba(167,139,250,.12)'}${I}}
-body:not([data-has-browser-hole="true"]) ${S} .agy-sheet[data-sheet-inset="true"] [data-main-content-header],body:not([data-has-browser-hole="true"]) ${S} .agy-sheet[data-sheet-inset="true"] [class*="@container/titlebar"]{${trans}border-bottom:none${I}}
+${S} [data-main-content-header],${tb}{${trans}backdrop-filter:none${I};border-bottom:none${I}}
 ${!l ? `${tb} [data-testid="breadcrumb-segment"],${tbBar} button,${tbBar} span{text-shadow:${uiShadow}}` : ''}
 ${tbBar} button.border{background:${l ? 'rgba(255,255,255,.56)' : 'rgba(6,11,24,.36)'}${I};border-color:${pillBorder}${I}}`;
 
     const menuGrad = l ? 'rgba(255,255,255,.78),rgba(255,255,255,.78)' : `rgba(${overlayRgb},.76),rgba(${overlayRgb},.76)`;
     const sidebarOuterCss = `
-${S} aside,${S} [data-sidebar="true"],${sb}:not(.surface-opaque){background-color:${sidebarBg}${I};${chromeDarkOverlay}backdrop-filter:none${I}}
-body:not([data-has-browser-hole="true"]) ${S} .agy-inset-shell aside,body:not([data-has-browser-hole="true"]) ${S} .agy-inset-shell [data-sidebar="true"],body:not([data-has-browser-hole="true"]) ${S} .agy-inset-shell .bg-sidebar:not(.surface-opaque){${trans}}
-${S} [data-testid="title-menu-bar"] .surface-opaque,${S} .surface-opaque.bg-sidebar,${S} [role="menu"].surface-opaque,${S} [role="listbox"].surface-opaque{background-color:${l ? 'rgba(255,255,255,.92)' : `rgba(${overlayRgb},.9)`}${I};background-image:linear-gradient(${menuGrad}),var(--agy-wp-ambient-bg,none)${I};background-attachment:fixed${I};${bgCov};border-color:${mainTheme.borderColor || (l ? 'rgba(15,23,42,.14)' : 'rgba(255,255,255,.16)')}${I};box-shadow:0 12px 32px rgba(0,0,0,.48)${I}}`;
+body:not([data-has-browser-hole="true"]) ${sb}:not(.surface-opaque){${trans}backdrop-filter:none${I}}
+body[data-has-browser-hole="true"] ${sb}:not(.surface-opaque){background-color:${sidebarBg}${I};${chromeDarkOverlay}backdrop-filter:none${I}}
+${S} .surface-opaque.bg-sidebar,${S} [role="menu"].surface-opaque,${S} [role="listbox"].surface-opaque{background-color:${l ? 'rgba(255,255,255,.92)' : `rgba(${overlayRgb},.9)`}${I};background-image:linear-gradient(${menuGrad}),var(--agy-wp-ambient-bg,none)${I};background-attachment:fixed${I};${bgCov};border-color:${mainTheme.borderColor || (l ? 'rgba(15,23,42,.14)' : 'rgba(255,255,255,.16)')}${I};box-shadow:0 12px 32px rgba(0,0,0,.48)${I}}`;
 
     const sr = `body[data-agy-theme] ${S} .agy-sidebar-row`;
     const ch = `body[data-agy-theme] ${S} [data-testid="conversation-row-history"] .agy-row-actions`;
@@ -1194,7 +1177,7 @@ ${S} [data-testid="title-menu-bar"] .surface-opaque,${S} .surface-opaque.bg-side
     ].join(',');
     const nextStyleCss = compactCss(`
 ${wpCss}${sidebarOuterCss}
-${sb} .bg-sidebar,${S} [data-sidebar="true"] .bg-sidebar,${sb} [class*="group/headerbtn"],${sb} [class*="group/section-header"]{background:transparent${I};backdrop-filter:none${I}}
+${sb} .bg-sidebar,${sb} [class*="group/headerbtn"],${sb} [class*="group/section-header"]{background:transparent${I};backdrop-filter:none${I}}
 ${sb} .agy-wp-scrolled > .w-full.relative > .bg-sidebar[style*="position: sticky"]{opacity:0${I};pointer-events:none${I};transition:opacity .14s ease${I}}
 ${sb} [class*="group/header"]:not([class*="group/headerbtn"]){border-radius:7px${I}}
 ${sb} [class*="group/header"]:not([class*="group/headerbtn"]):hover,${sb} a:hover,body[data-agy-theme] ${sb} .agy-sidebar-row:hover{background:${sidebarHoverBg}${I}}
@@ -1213,9 +1196,9 @@ ${ubP} body[data-agy-theme] ${ubS} .agy-user-bubble-frame,${ubP} ${ubS} .agy-use
 ${ubP} body[data-agy-theme] ${ubS} ${ubM},${ubP} ${ubS} ${ubM},body[data-agy-theme] ${S} .agy-user-bubble,${S} ${ubM},${S} .agy-user-bubble{background:${ubBg}${I};background-color:${ubBg}${I};background-image:none${I};backdrop-filter:none${I};border:1px solid ${l ? 'rgba(59,130,246,.28)' : 'rgba(96,165,250,.34)'}${I};border-radius:14px${I};padding:8px 16px${I};color:${ubInk}${I};box-shadow:${acShd}${I};overflow:visible${I};font-weight:450${I}}
 ${ubP}[data-agy-bubble-fg] body[data-agy-theme] ${ubS} ${ubM},${ubP}[data-agy-bubble-fg] body[data-agy-theme] ${ubS} ${ubM} *,body[data-agy-theme] ${S} .agy-user-bubble *,${S} ${ubM} *{color:${ubInk}${I}}
 .surface-composer{background:${inputOuterBorder}${I};border-radius:${isLiquidGlass ? '20px' : '16px'}${I};padding:1px${I};box-shadow:${inputOuterShadow}${I};position:relative${I}}
-${sc}{background:${inputCardBg}${I};backdrop-filter:none${I};border-radius:${isLiquidGlass ? '19px' : '15px'}${I};border:${inputInnerBorder}${I};box-shadow:${inputInnerShadow}${I};${l ? `${lightTokens}--muted-foreground:#334155;--color-muted-foreground:#334155;--success:#15803d;--warning:#b45309;color:#0f172a${I};caret-color:#0f172a${I};` : `--foreground:#ffffff;--color-foreground:#ffffff;--secondary-foreground:#f8fafc;--color-secondary-foreground:#f8fafc;--muted-foreground:rgba(241,245,249,.9);--color-muted-foreground:rgba(241,245,249,.9);color:#ffffff${I};caret-color:#ffffff${I};`}}
+${sc}{background:${inputCardBg}${I};backdrop-filter:none${I};border-radius:${isLiquidGlass ? '19px' : '15px'}${I};border:none${I};box-shadow:${inputInnerShadow}${I};${l ? `${lightTokens}--muted-foreground:#334155;--color-muted-foreground:#334155;--success:#15803d;--warning:#b45309;color:#0f172a${I};caret-color:#0f172a${I};` : `--foreground:#ffffff;--color-foreground:#ffffff;--secondary-foreground:#f8fafc;--color-secondary-foreground:#f8fafc;--muted-foreground:rgba(241,245,249,.9);--color-muted-foreground:rgba(241,245,249,.9);color:#ffffff${I};caret-color:#ffffff${I};`}}
 ${ol},${ov}{background:${glassPopBg}${I};border-color:${mainTheme.aiCardBorder || mainTheme.borderColor || (l ? 'rgba(15,23,42,.14)' : 'rgba(255,255,255,.14)')}${I};backdrop-filter:none${I};box-shadow:${acShd}${I}}
-${l ? `${S} aside,${S} [data-sidebar="true"],${sb},${S} [data-testid="title-menu-bar"],${S} [data-main-content-header],${tb},${S} .agy-inset-shell > .absolute.left-0.top-0,${S} [data-testid="toggle-aux-sidebar"],${ar},${S} [data-agy-wp-status-card="1"],${ct},${spb}{${lightTokens}color:#0f172a}${sc} [contenteditable],${sc} textarea,${sc} input{color:#0f172a${I};caret-color:#0f172a${I};text-shadow:0 1px 2px rgba(255,255,255,.72)}${sc} p.pointer-events-none{color:#334155${I};opacity:.92${I};text-shadow:0 1px 2px rgba(255,255,255,.78)}${sc} button:not(.bg-foreground),${sc} .agy-composer-label{text-shadow:0 1px 2px rgba(255,255,255,.75)}.surface-composer ${sc} .bg-foreground{background-color:#0f172a${I};color:#f8fafc${I}}.surface-composer ${sc} .bg-foreground button,.surface-composer ${sc} .bg-foreground svg{color:#f8fafc${I}}${sc} .opacity-50{opacity:.72${I}}${lb},${ol},${ov},[role="tooltip"]{${lightTokens}--card:${glassPopBg};--popover:${glassPopBg};--muted:rgba(15,23,42,.08);--accent:rgba(15,23,42,.09);color:#0f172a${I}}${lb},[role="tooltip"]{background:rgba(255,255,255,.94)${I};border-color:rgba(15,23,42,.14)${I};box-shadow:0 12px 32px rgba(15,23,42,.14)${I}}${lb} [role="option"][aria-selected="true"],${ol} [role="menuitem"][data-highlighted],${ol} [role="menuitem"]:hover,${ov} button:hover{background:rgba(15,23,42,.09)${I}}` : `${sc} [contenteditable],${sc} textarea,${sc} input{color:#ffffff${I};caret-color:#ffffff${I};text-shadow:0 1px 3px rgba(0,0,0,.85),0 0 6px rgba(0,0,0,.45)}${sc} p.pointer-events-none{color:rgba(248,250,252,.88)${I};opacity:1${I};text-shadow:0 1px 3px rgba(0,0,0,.88),0 0 6px rgba(0,0,0,.5)}${sc} button:not(.bg-foreground),${sc} .agy-composer-label{text-shadow:0 1px 3px rgba(0,0,0,.88),0 0 6px rgba(0,0,0,.48)}${sc} button:not(.bg-foreground) svg{filter:drop-shadow(0 1px 2px rgba(0,0,0,.78))}`}
+${l ? `${sb},${S} [data-main-content-header],${tb},${S} .agy-inset-shell > .absolute.left-0.top-0,${S} [data-testid="toggle-aux-sidebar"],${ar},${S} [data-agy-wp-status-card="1"],${ct},${spb}{${lightTokens}color:#0f172a}${sc} [contenteditable],${sc} textarea,${sc} input{color:#0f172a${I};caret-color:#0f172a${I};text-shadow:0 1px 2px rgba(255,255,255,.72)}${sc} p.pointer-events-none{color:#334155${I};opacity:.92${I};text-shadow:0 1px 2px rgba(255,255,255,.78)}${sc} button:not(.bg-foreground),${sc} .agy-composer-label{text-shadow:0 1px 2px rgba(255,255,255,.75)}.surface-composer ${sc} .bg-foreground{background-color:#0f172a${I};color:#f8fafc${I}}.surface-composer ${sc} .bg-foreground button,.surface-composer ${sc} .bg-foreground svg{color:#f8fafc${I}}${sc} .opacity-50{opacity:.72${I}}${lb},${ol},${ov},[role="tooltip"]{${lightTokens}--card:${glassPopBg};--popover:${glassPopBg};--muted:rgba(15,23,42,.08);--accent:rgba(15,23,42,.09);color:#0f172a${I}}${lb},[role="tooltip"]{background:rgba(255,255,255,.94)${I};border-color:rgba(15,23,42,.14)${I};box-shadow:0 12px 32px rgba(15,23,42,.14)${I}}${lb} [role="option"][aria-selected="true"],${ol} [role="menuitem"][data-highlighted],${ol} [role="menuitem"]:hover,${ov} button:hover{background:rgba(15,23,42,.09)${I}}` : `${sc} [contenteditable],${sc} textarea,${sc} input{color:#ffffff${I};caret-color:#ffffff${I};text-shadow:0 1px 3px rgba(0,0,0,.85),0 0 6px rgba(0,0,0,.45)}${sc} p.pointer-events-none{color:rgba(248,250,252,.88)${I};opacity:1${I};text-shadow:0 1px 3px rgba(0,0,0,.88),0 0 6px rgba(0,0,0,.5)}${sc} button:not(.bg-foreground),${sc} .agy-composer-label{text-shadow:0 1px 3px rgba(0,0,0,.88),0 0 6px rgba(0,0,0,.48)}${sc} button:not(.bg-foreground) svg{filter:drop-shadow(0 1px 2px rgba(0,0,0,.78))}`}
 ${pillS('')}{background:${pillBg}${I};color:${pillText}${I};border:1px solid ${pillBorder}${I};border-radius:9999px${I};font-weight:500${I};box-shadow:0 1px 6px rgba(0,0,0,.22)${I};margin:1px 2px${I};transition:background-color .15s ease,border-color .15s ease${I}}
 ${pillS(':hover')}{background:${pillHoverBg}${I};border-color:${mainTheme.borderColor}${I};color:${pillText}${I}}
 ${pillS(' *')}{color:${pillText}${I}}
@@ -1248,7 +1231,7 @@ ${sharedStudioAndBtnCss}`);
     clearTitleBarTimers();
     const st = stOverride || getState();
     syncTitleBarOverlay(st);
-    [300, 900, 2000, 4000, 7000].forEach((ms) => {
+    [300, 1200, 3500].forEach((ms) => {
       R.tboTimers.push(setTimeout(() => syncTitleBarOverlay(), ms));
     });
   }
@@ -1272,11 +1255,6 @@ ${sharedStudioAndBtnCss}`);
     R.observerTarget = null;
     if (R.ac) { try { R.ac.abort(); } catch (e) {} }
     if (window.__AGY_WP_MODAL_AC__) { try { window.__AGY_WP_MODAL_AC__.abort(); } catch (e) {} window.__AGY_WP_MODAL_AC__ = null; }
-    // Clean any legacy globals from an earlier pre-R runtime during hot-reload
-    for (const k of ['__AGY_WP_OBSERVER__', '__AGY_WP_SHELL_RO__']) {
-      if (window[k]) { try { window[k].disconnect(); } catch (e) {} window[k] = null; }
-    }
-    if (window.__AGY_WP_AC__) { try { window.__AGY_WP_AC__.abort(); } catch (e) {} window.__AGY_WP_AC__ = null; }
   }
 
   function cleanupWallpaper() {
@@ -1558,7 +1536,7 @@ ${sharedStudioAndBtnCss}`);
   }
 
   window.__AGY_WP_INTERNAL__ = {
-    THEMES, THEME_KEYS, DEFAULT_THEME_KEY, STORAGE_THEME, STORAGE_BUBBLE, STORAGE_INPUT,
+    THEMES, THEME_KEYS, DEFAULT_THEME_KEY, STORAGE_THEME, STORAGE_INPUT,
     STORAGE_BRIGHTNESS, STORAGE_CHAT_BLUR, STORAGE_MOD_ENABLED, STORAGE_WP_MODE,
     STORAGE_CUSTOM_WP, STORAGE_CUSTOM_VIDEO, STORAGE_SAVED_IMAGES, STORAGE_SAVED_VIDEOS,
     STORAGE_LANG, STORAGE_AUTO_COLOR, canonicalMediaKey, deriveMediaName, mediaKindMeta,

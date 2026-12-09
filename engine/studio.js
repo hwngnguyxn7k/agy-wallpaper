@@ -4,7 +4,6 @@ window.__AGY_WP_LAZY_STUDIO__ = function(ctx) {
     THEME_KEYS,
     DEFAULT_THEME_KEY,
     STORAGE_THEME,
-    STORAGE_BUBBLE,
     STORAGE_INPUT,
     STORAGE_BRIGHTNESS,
     STORAGE_CHAT_BLUR,
@@ -571,7 +570,7 @@ window.__AGY_WP_LAZY_STUDIO__ = function(ctx) {
               const modeTag = th.isLight ? t(lang, 'lightTag') : t(lang, 'darkTag');
               return `
                 <div class="agy-wp-preset-card agy-wp-card-anim" data-name="${escapeHtml(name)}" style="border-radius:9px;border:${isSelected ? '1.5px solid #f4f4f5' : '1px solid rgba(255,255,255,0.10)'};background:rgba(14,16,24,0.76);overflow:hidden;cursor:pointer;display:flex;flex-direction:column;">
-                  <div style="height:36px;width:100%;background:${th.pureBg || th.bg};position:relative;display:flex;align-items:flex-start;justify-content:space-between;padding:5px 6px;">
+                  <div style="height:36px;width:100%;background:${th.pureBg};position:relative;display:flex;align-items:flex-start;justify-content:space-between;padding:5px 6px;">
                     <span style="font-size:9px;font-weight:600;padding:1px 5px;border-radius:9999px;background:${th.isLight ? 'rgba(15,23,42,0.12)' : 'rgba(255,255,255,0.15)'};color:${th.isLight ? '#0f172a' : '#f8fafc'};">${modeTag}</span>
                     ${isSelected ? `<span style="width:15px;height:15px;border-radius:9999px;background:${th.isLight ? 'rgba(15,23,42,0.85)' : 'rgba(255,255,255,0.92)'};color:${th.isLight ? '#ffffff' : '#090d16'};font-size:9.5px;font-weight:700;display:flex;align-items:center;justify-content:center;">✓</span>` : ''}
                   </div>
@@ -1000,7 +999,7 @@ window.__AGY_WP_LAZY_STUDIO__ = function(ctx) {
         }
         const allowed = {};
         const keys = [
-          'themeName', 'bubbleName', 'inputStyle', 'brightness', 'chatBlur',
+          'themeName', 'inputStyle', 'brightness', 'chatBlur',
           'modEnabled', 'wpMode', 'autoColor',
           'customWp', 'customVideo', 'savedImages', 'savedVideos', 'lang'
         ];
@@ -1016,14 +1015,13 @@ window.__AGY_WP_LAZY_STUDIO__ = function(ctx) {
 
     container.querySelector('#agy-wp-reset-btn').addEventListener('click', () => {
       [
-        STORAGE_THEME, STORAGE_BUBBLE, STORAGE_INPUT, STORAGE_BRIGHTNESS,
+        STORAGE_THEME, STORAGE_INPUT, STORAGE_BRIGHTNESS,
         STORAGE_CHAT_BLUR, STORAGE_MOD_ENABLED,
         STORAGE_WP_MODE, STORAGE_CUSTOM_WP,
         STORAGE_CUSTOM_VIDEO, STORAGE_AUTO_COLOR
       ].forEach((k) => localStorage.removeItem(k));
       applyConfig({
         themeName: DEFAULT_THEME_KEY,
-        bubbleName: DEFAULT_THEME_KEY,
         inputStyle: 'glass',
         brightness: 75,
         chatBlur: 0,
@@ -1039,7 +1037,7 @@ window.__AGY_WP_LAZY_STUDIO__ = function(ctx) {
     container.querySelectorAll('.agy-wp-preset-card').forEach((card) => {
       card.addEventListener('click', () => {
         const name = card.dataset.name;
-        applyConfig({ themeName: name, bubbleName: name, autoColor: false, modEnabled: true });
+        applyConfig({ themeName: name, autoColor: false, modEnabled: true });
         renderStudio(container);
       });
     });
